@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using KaitoKid.Utilities.Interfaces;
@@ -12,20 +13,26 @@ namespace GraveyardKeepelago.Archipelago
         public DLCManager(ILogger logger, List<string> activeDLCs)
         {
             _logger = logger;
-            _activeDLCs = activeDLCs;
+            _activeDLCs = activeDLCs.ToList();
         }
 
         public bool IsDLCStateCorrect(out List<string> missingDLCs)
+            => IsDLCStateCorrect(DLCEngine.IsDLCAvailable, out missingDLCs);
+
+        internal bool IsDLCStateCorrect(Func<DLCEngine.DLCVersion, bool> isAvailable, out List<string> missingDLCs)
         {
             missingDLCs = new List<string>();
             foreach (var activeDLC in _activeDLCs)
                 if (dlcMapping.TryGetValue(activeDLC, out var dlcVersion))
                 {
-                    if (!DLCEngine.IsDLCAvailable(dlcVersion))
+                    if (!isAvailable(dlcVersion))
                         missingDLCs.Add(activeDLC);
                 }
                 else
+                {
                     _logger.LogError($"DLC option '{activeDLC}' is unknown");
+                    missingDLCs.Add(activeDLC);
+                }
 
             return !missingDLCs.Any();
         }

@@ -4,8 +4,8 @@ The versioned item receiver accepts `Bats Trap` (`bats`) and `Green Slime Trap`
 (`green_slimes`) into `SaveProgress.Data.PendingTraps` alongside the confirmed
 receipt. `PendingTrapRunner` consumes this same ordered list; it has no second
 in-memory queue. Existing item names, IDs, shared v9 data and receipt format are
-unchanged. The unversioned receiver keeps its existing behavior. Versioned login
-remains blocked until the remaining runtime support is complete.
+unchanged. Slots without a data version are rejected; versioned login remains
+blocked until the remaining runtime support and in-game validation are complete.
 
 `Plugin.Update` runs pending traps on Unity's game thread, after received items.
 Execution requires the currently bound save and matching connected seed/team/slot.

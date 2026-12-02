@@ -30,6 +30,48 @@ contain both managed game assemblies used by the project.
 Build and test write to the projects' output directories. Set `PluginsPath`
 explicitly to copy the loose development files to a separate directory.
 
+## Slot data contract
+
+Initial connection, reconnect and save binding share the same rejection path.
+All slots require these fields; there is no fallback for unreleased older seeds:
+
+| Field | Accepted value |
+| --- | --- |
+| `graveyard_keeper_data_version` | Integer 1–2147483647, exactly matching the DLL's embedded manifest |
+| `client_version` | Nonempty string identifying the APWorld package version; diagnostic metadata, not a second compatibility version |
+| `stranger_sins`, `game_of_crone`, `better_save_soul` | Each required; boolean or integer 0/1 |
+| `goal` | Integer 0 (Portal) or 1 (Graveyard) |
+| `graveyard_goal_rating` | Required for Graveyard: integer 0–2484; ignored for Portal |
+
+JSON integer representations (`int` and `long`) are checked before narrowing.
+Strings, floating-point values, nulls and overflows do not coerce to integers or
+toggles. Missing/invalid DLC fields never default to enabled. Parsed fields and
+the DLC selection are snapshots, so later dictionary/list mutations cannot
+change validated settings. Goal and DLC settings must remain unchanged on a
+reconnect to a bound save; diagnostic APWorld version text and an unused Portal
+rating do not change runtime settings. Save identity still comes from the
+authenticated seed/team/slot, not from slot-data defaults.
+
+The manifest version matches the shared APWorld data pin. Structural validity
+is tested independently from the runtime gate: **even a valid matching slot is
+still rejected while versioned gameplay is disabled**. The gate has no bypass
+parameter. Missing versions cannot select the retained old implementation path.
+This changes the former unversioned-fallback expectation deliberately; there
+are no released slots requiring that compatibility. The APWorld already emits
+the required fields, so no APWorld or shared-data version change is necessary.
+Trap weights/percentage are generation settings, not additional client runtime
+requirements. DeathLink is not emitted by this APWorld and remains off.
+
+Enabled DLCs must also be installed. The initial check uses the native DLC
+availability API. Reconnect repeats it on the next game-thread update before
+check synchronization or item/trap processing, including when no save is bound.
+The network callback only reads immutable slot metadata and reports its result.
+
+Tests cover all eight enabled combinations, all 64 enabled/installed combinations,
+invalid and missing fields, numeric boundaries, immutable snapshots, changed
+reconnect settings and the continued runtime gate. Native availability is injected
+in unit tests; live connection/Unity DLC validation remains an in-game check.
+
 ## Single-DLL package
 
 ```powershell
