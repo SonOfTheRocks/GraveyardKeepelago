@@ -62,6 +62,15 @@ the required fields, so no APWorld or shared-data version change is necessary.
 Trap weights/percentage are generation settings, not additional client runtime
 requirements. DeathLink is not emitted by this APWorld and remains off.
 
+Data version 10 corrects native grant targets for clean paper (two separate
+recipes), the beehive, lantern network, water pump, organ-workbench book and
+Miss Chain's relationship. The corrected native recipe IDs are controlled by
+the same technology filtering and receipt code; native research cannot grant
+them early. AP item names, network IDs and counts are unchanged. Both consumers
+pin the same shared revision and require newly generated version-10 seeds.
+NativeGrantRegressionTests covers the recipe-filter/receipt boundary and the
+literal NPC ID. This data update does not enable versioned gameplay.
+
 Enabled DLCs must also be installed. The initial check uses the native DLC
 availability API. Reconnect repeats it on the next game-thread update before
 check synchronization or item/trap processing, including when no save is bound.
