@@ -4,6 +4,9 @@ using Archipelago.MultiClient.Net.DataPackage;
 using Archipelago.MultiClient.Net.Helpers;
 using Archipelago.MultiClient.Net.Packets;
 using GraveyardKeepelago.Archipelago;
+using GraveyardKeepelago.Items.Grants;
+using GraveyardKeepelago.Items.Receiving;
+using GraveyardKeepelago.Progression;
 using KaitoKid.Utilities.Interfaces;
 using Moq;
 using static GraveyardKeepelago.Tests.ReceivedItemHistoryTests;
@@ -18,6 +21,83 @@ public sealed class ItemPacketReceiverTests
     public ItemPacketReceiverTests()
     {
         _session.SetupGet(session => session.Socket).Returns(_socket.Object);
+    }
+
+    [Fact]
+    public void ReconnectedHistoryCannotDeliverBeforeOrDuringNativeValidation()
+    {
+        using var receiver = CreateReceiver();
+        Receive(new ReceivedItemsPacket { Index = 0, Items = [Item(1)] });
+        var progress = SaveProgress.Bind(new List<string>(), ("Seed", 0, 1), newSave: true);
+        var manager = new APItemManager(progress, (_, _) => new TrapGrant("bats"));
+        var delivered = 0;
+        APItemManager.ProcessingResult Process() => manager.ProcessReceivedItems(receiver.History!,
+            () => receiver.IsSessionValidated, _ => "Bats Trap", (_, _) =>
+            {
+                delivered++;
+                return GrantResult.Applied;
+            });
+
+        Assert.Equal(APItemManager.ProcessingResult.Waiting, Process());
+        Assert.True(receiver.TryValidateSession(() => true, () =>
+        {
+            Assert.False(receiver.IsSessionValidated);
+            Assert.Equal(APItemManager.ProcessingResult.Waiting, Process());
+            Assert.Empty(progress.Data.Receipts);
+            return true;
+        }));
+        Assert.Equal(APItemManager.ProcessingResult.Finished, Process());
+        Assert.Equal(APItemManager.ProcessingResult.Finished, Process());
+        Assert.Equal(1, delivered);
+        Assert.Single(progress.Data.Receipts);
+    }
+
+    [Fact]
+    public void FailedNativeValidationKeepsBufferedHistoryLocked()
+    {
+        using var receiver = CreateReceiver();
+        Receive(new ReceivedItemsPacket { Index = 0, Items = [Item(1)] });
+        Assert.False(receiver.TryValidateSession(() => true, () => false));
+        Assert.False(receiver.IsSessionValidated);
+        Assert.Single(receiver.History!);
+    }
+
+    [Fact]
+    public void ReplacingTheSessionDuringValidationCannotActivateTheStaleReceiver()
+    {
+        using var receiver = CreateReceiver();
+        var current = true;
+        Assert.False(receiver.TryValidateSession(() => current, () =>
+        {
+            current = false;
+            return true;
+        }));
+        Assert.False(receiver.IsSessionValidated);
+    }
+
+    [Fact]
+    public void StaleReceiverDoesNotRunNativeValidation()
+    {
+        using var receiver = CreateReceiver();
+        Assert.False(receiver.TryValidateSession(() => false, () => throw new Exception("Stale session validated")));
+        Assert.False(receiver.IsSessionValidated);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DisconnectRevokesReadinessAndDisposedReceiversCannotBeReactivated(bool duringValidation)
+    {
+        using var receiver = CreateReceiver();
+        var accepted = receiver.TryValidateSession(() => true, () =>
+        {
+            if (duringValidation) receiver.Dispose();
+            return true;
+        });
+        Assert.Equal(!duringValidation, accepted);
+        receiver.Dispose();
+        Assert.False(receiver.IsSessionValidated);
+        Assert.False(receiver.TryValidateSession(() => true, () => true));
     }
 
     [Fact]
