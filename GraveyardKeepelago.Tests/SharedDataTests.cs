@@ -13,7 +13,7 @@ public class SharedDataTests
     public void EmbeddedContractContainsExpectedGrantsAndTriggerTypes()
     {
         var contract = ClientContractLoader.LoadDefault();
-        Assert.Equal(488, contract.Items.Count);
+        Assert.Equal(487, contract.Items.Count);
         Assert.Equal(
             new[] { ("Bats Trap", "bats"), ("Green Slime Trap", "green_slimes") },
             contract.Items.Values.Where(item => item.Grant.Type == "trap")

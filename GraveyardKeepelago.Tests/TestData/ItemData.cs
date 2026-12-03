@@ -8,7 +8,6 @@ public static class ItemData
     {
         new object[] { "Permanent Buff: Beer Thirst", "buff_beer", "buff_beer", "b_beer" },
         new object[] { "Permanent Buff: Berserk (Damage)", "buff_pot_berserk_damage", "add_damage", "b_sword" },
-        new object[] { "Permanent Buff: Berserk (Poison)", "buff_pot_berserk_poison", "", "b_heart_hyphen" },
         new object[] { "Permanent Buff: Deep Sleep", "buff_sleep", "sleep_k_add", "b_pillow" },
         new object[] { "Permanent Buff: Difficult Corpses", "buff_skull", "body_max", "b_skull" },
         new object[] { "Permanent Buff: Digestion", "buff_pot_appetite", "food_multiplier", "b_hunger" },

@@ -67,7 +67,8 @@ recipes), the beehive, lantern network, water pump, organ-workbench book and
 Miss Chain's relationship. The corrected native recipe IDs are controlled by
 the same technology filtering and receipt code; native research cannot grant
 them early. AP item names, network IDs and counts are unchanged. Both consumers
-pin the same shared revision and require newly generated version-10 seeds.
+pin the same shared revision. Version 11 additionally removes the negative
+Berserk reward; the current build requires newly generated version-11 seeds.
 NativeGrantRegressionTests covers the recipe-filter/receipt boundary and the
 literal NPC ID. This data update does not enable versioned gameplay.
 
@@ -101,4 +102,12 @@ The Windows smoke test copies only the packaged client to an isolated directory.
 It checks type discovery, BepInEx metadata, merged dependencies, and initialization
 of the local ID cache without sidecar tables. It does not start Unity or connect to
 a multiworld. The package is for testing the existing client runtime. Use a client
-with shared-data v9 runtime support for the current APWorld.
+with matching shared-data runtime support; the current v11 gameplay gate remains closed.
+
+Data version 11 removes the standalone Berserk (Poison) definition, grant and
+legacy registry entry. The surviving Berserk (Damage) grant targets only
+buff_pot_berserk_damage. Native potions still apply their ordinary temporary
+poison. Removing the blanket PlayerBuff.CustomUpdate prefix restores native
+periodic effects, including buff_pot_heal_long healing; float.MaxValue on the
+saved buff still provides permanent duration. No development-save migration is
+provided; regenerate seeds with matching version-11 data. The login gate stays closed.
