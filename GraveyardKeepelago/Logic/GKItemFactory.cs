@@ -30,7 +30,6 @@ public class GKItemFactory
         {
             new { name = "Beer Thirst", id = "buff_beer", res_types = new[]{"buff_beer"}, icon = "b_beer" },
             new { name = "Berserk (Damage)", id = "buff_pot_berserk_damage", res_types = new[]{"add_damage"}, icon = "b_sword" },
-            new { name = "Berserk (Poison)", id = "buff_pot_berserk_poison", res_types = new string[]{}, icon = "b_heart_hyphen" },
             // Circumspect
             new { name = "Deep Sleep", id = "buff_sleep", res_types = new[]{"sleep_k_add"}, icon = "b_pillow" },
             new { name = "Difficult Corpses", id = "buff_skull", res_types = new[]{"body_max"}, icon = "b_skull" },
