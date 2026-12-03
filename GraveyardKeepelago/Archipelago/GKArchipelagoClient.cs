@@ -77,17 +77,18 @@ namespace GraveyardKeepelago.Archipelago
             if (!baseResult.Success)
                 return baseResult;
 
-            var versionRejection = SlotData.GetDataVersionRejection() ?? SlotData.GetGoalRejection();
+            var versionRejection = GetConnectionRejection(SlotData);
             if (versionRejection != null)
             {
                 DisconnectPermanently();
                 return versionRejection;
             }
 
-            if (!SlotData.DLCs.IsDLCStateCorrect(out var missingDLCs))
+            var dlcRejection = GetDLCRejection();
+            if (dlcRejection != null)
             {
                 DisconnectPermanently();
-                return new MissingDLCsConnectionResult(missingDLCs);
+                return dlcRejection;
             }
 
             StartReceivingItems();
@@ -126,6 +127,15 @@ namespace GraveyardKeepelago.Archipelago
             }
         }
 
+        // Initial login and reconnect must use the same fail-closed contract check.
+        internal static FailedConnectionResult GetConnectionRejection(SlotData slot, SlotData previous = null)
+            => slot == null ? new FailedConnectionResult("The server supplied no Graveyard Keeper slot data.")
+                : slot.GetConnectionRejection(previous);
+
+        // Native availability checks run only on the game thread.
+        private FailedConnectionResult GetDLCRejection()
+            => SlotData.DLCs.IsDLCStateCorrect(out var missing) ? null : new MissingDLCsConnectionResult(missing);
+
         private void StopReceivingItems()
         {
             lock (_itemReceiverLock)
@@ -148,7 +158,7 @@ namespace GraveyardKeepelago.Archipelago
         internal void BindSaveChecks(GameSave save, bool newSave)
         {
             if (save == null || ReferenceEquals(_checkSave, save) || !IsConnected ||
-                SlotData == null || SlotData.GetDataVersionRejection() != null || SlotData.GetGoalRejection() != null)
+                GetConnectionRejection(SlotData) != null)
                 return;
 
             ClearSaveChecks();
@@ -226,11 +236,26 @@ namespace GraveyardKeepelago.Archipelago
 
         internal void UpdateSaveChecks()
         {
-            if (_saveChecks == null)
-                return;
-
             var reconnectResult = Interlocked.Exchange(ref _reconnectResult, 0);
-            if (!ReferenceEquals(_checkSave, MainGame.me?.save) || reconnectResult == ReconnectRejected)
+            if (reconnectResult == ReconnectRejected)
+            {
+                ClearSaveChecks();
+                return;
+            }
+
+            if (reconnectResult == ReconnectSucceeded && IsConnected)
+            {
+                var dlcRejection = GetDLCRejection();
+                if (dlcRejection != null)
+                {
+                    Logger.LogError(dlcRejection.Message);
+                    ClearSaveChecks();
+                    DisconnectPermanently();
+                    return;
+                }
+            }
+            if (_saveChecks == null) return;
+            if (!ReferenceEquals(_checkSave, MainGame.me?.save))
             {
                 ClearSaveChecks();
                 return;
@@ -406,7 +431,7 @@ namespace GraveyardKeepelago.Archipelago
 
         protected override void OnReconnectSuccess()
         {
-            var rejection = SlotData?.GetDataVersionRejection() ?? SlotData?.GetGoalRejection();
+            var rejection = GetConnectionRejection(SlotData, _goalSlot);
             if (rejection != null)
             {
                 Logger.LogError(rejection.Message);

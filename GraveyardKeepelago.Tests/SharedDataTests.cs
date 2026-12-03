@@ -70,14 +70,19 @@ public class SharedDataTests
 
         var rejection = Assert.IsType<FailedConnectionResult>(slot.GetDataVersionRejection());
         Assert.False(rejection.Success);
-        Assert.Contains($"data version {version ?? "(missing value)"}", rejection.Message);
+        if (version is int integer && integer >= 1)
+            Assert.Contains(integer == ClientContractLoader.LoadDefault().DataVersion
+                ? "remains disabled" : "does not match", rejection.Message);
+        else
+            Assert.Contains(SlotData.DATA_VERSION_KEY, rejection.Message);
     }
 
     [Fact]
-    public void UnversionedSlotsKeepTheLegacyConnectionPath()
+    public void MissingDataVersionDoesNotEnableTheLegacyConnectionPath()
     {
         var slot = new SlotData("Keeper", new(), Mock.Of<ILogger>());
 
-        Assert.Null(slot.GetDataVersionRejection());
+        Assert.NotNull(slot.GetDataVersionRejection());
+        Assert.NotNull(GKArchipelagoClient.GetConnectionRejection(slot));
     }
 }

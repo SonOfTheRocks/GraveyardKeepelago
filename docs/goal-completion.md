@@ -20,8 +20,9 @@ at least zero, including cleaning/improving the initially negative graveyard.
 Plugin.Update checks once per second on the Unity thread while the world is loaded,
 outside loading screens, main menu and pause. Scripted player-input suppression
 does not block reporting during the portal ending cutscene.
-Goals use the existing save-check lifecycle and SaveProgress seed/team/slot record,
-also in the unversioned path (without enabling versioned item/location processing).
+Goals use the existing save-check lifecycle and SaveProgress seed/team/slot record.
+The strict connection contract rejects unversioned slots; versioned gameplay
+remains blocked independently of the implemented goal path.
 Only a newly created save can establish a new record; arbitrary existing saves
 cannot be adopted. A different seed, team or slot cannot reuse the binding.
 Slot selection, leaving the game and explicit new connections clear it. Loaded
