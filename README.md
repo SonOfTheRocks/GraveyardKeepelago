@@ -26,6 +26,3 @@ Connections require explicit valid goal, DLC and version fields; missing data ve
 ## Features
 
 This mod can (depending on your chosen settings for the .apworld)
-
-
-
