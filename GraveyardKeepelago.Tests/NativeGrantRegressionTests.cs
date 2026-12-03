@@ -19,6 +19,8 @@ public sealed class NativeGrantRegressionTests
     [InlineData("ITEM_BP_LANTERN_NETWORK", "mining_builddesk::lantern_network")]
     [InlineData("ITEM_BP_WATER_PUMP", "mf_wood_builddesk::well_pump_place")]
     [InlineData("ITEM_LEARN_CREATE_BOOK_ORGAN_WORKBENCH", "book_hard_souls")]
+    // Native first character is CYRILLIC SMALL LETTER ES, not Latin c.
+    [InlineData("ITEM_LEARN_CREATE_CHEESE_PATTY", "\u0441heese_patty")]
     public void CorrectNativeRecipeStaysControlledUntilItsAPItemIsReceived(string itemKey, string nativeID)
     {
         var contract = ClientContractLoader.LoadDefault();
@@ -41,6 +43,39 @@ public sealed class NativeGrantRegressionTests
         var grant = Assert.IsType<RelationGrant>(factory.Create(contract.Items["ITEM_MISS_CHAIN_HAPPINESS_10"].Name, 0));
         Assert.Equal("npc_mrs chain", grant.NpcID);
         Assert.Equal(10, grant.Amount);
+    }
+
+    [Fact]
+    public void LatinAPNameAndExactNativeCheeseIDAlsoWorkInTheLegacyRegistry()
+    {
+        var actions = new TestData.FakePlayerActions();
+        var registry = new GKItemRegistry();
+        new GKItemFactory(actions).BuildAll(registry);
+        registry.GetRecipe("Create: Cheese patty").Apply();
+        Assert.Equal([(GameModifications.PlayerUtilities.UnlockType.Craft, "\u0441heese_patty")], actions.LastUnlocks);
+    }
+
+    [Fact]
+    public void DisabledGameOfCroneDoesNotControlOrGrantCheesePatties()
+    {
+        var contract = ClientContractLoader.LoadDefault();
+        var dlcs = new Archipelago.DLCManager(Mock.Of<ILogger>(), []);
+        var enabled = contract.Items.Values.Where(item => dlcs.IsContentEnabled(item.DLC)).ToArray();
+        var catalog = TechnologyCatalog.LoadDefault();
+        var service = new LocationTriggerService(Mock.Of<ILocationChecker>(), new LocationTriggerRegistry(contract, [], catalog));
+        var checks = new TechnologyGameChecks(service, catalog, enabled, []);
+        Assert.Equal(["\u0441heese_patty"], checks.GetCrafts(["\u0441heese_patty"]));
+        Assert.Null(new ItemGrantFactory(enabled, Mock.Of<ILogger>()).Create("Create: Cheese patty", 0));
+    }
+
+    [Fact]
+    public void NativeTechnologySpellingDoesNotLeakIntoAPLocationNames()
+    {
+        var technology = TechnologyCatalog.LoadDefault().Definitions["\u0421omfort of faith"];
+        Assert.All(technology.Locations, name => Assert.DoesNotContain('\u0421', name));
+        var cheese = ClientContractLoader.LoadDefault().Items["ITEM_LEARN_CREATE_CHEESE_PATTY"];
+        Assert.Equal("Create: Cheese patty", cheese.Name);
+        Assert.DoesNotContain("cheese_patty", cheese.Grant.CraftIDs);
     }
 
     [Fact]

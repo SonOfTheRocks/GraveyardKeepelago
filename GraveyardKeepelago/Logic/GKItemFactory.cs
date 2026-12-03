@@ -451,7 +451,7 @@ public class GKItemFactory
             ("Lentil cutlets", "lentil_cutlets"),
             ("Vegetable patty", "vegetable_patty"),
             ("Mushroom patty", "mushroom_patty"),
-            ("Cheese patty", "cheese_patty"),
+            ("Cheese patty", "\u0441heese_patty"), // Native Cyrillic с (U+0441).
             ("Cheese pie", "cheese_pie"),
             ("Cheesecake", "cheesecake"),
             ("Panna cotta", "panna_cotta"),

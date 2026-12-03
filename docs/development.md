@@ -68,7 +68,7 @@ Miss Chain's relationship. The corrected native recipe IDs are controlled by
 the same technology filtering and receipt code; native research cannot grant
 them early. AP item names, network IDs and counts are unchanged. Both consumers
 pin the same shared revision. Version 11 additionally removes the negative
-Berserk reward; the current build requires newly generated version-11 seeds.
+Berserk reward; the current build requires newly generated version-12 seeds.
 NativeGrantRegressionTests covers the recipe-filter/receipt boundary and the
 literal NPC ID. This data update does not enable versioned gameplay.
 
@@ -110,7 +110,7 @@ The Windows smoke test copies only the packaged client to an isolated directory.
 It checks type discovery, BepInEx metadata, merged dependencies, and initialization
 of the local ID cache without sidecar tables. It does not start Unity or connect to
 a multiworld. The package is for testing the existing client runtime. Use a client
-with matching shared-data runtime support; the current v11 gameplay gate remains closed.
+with matching shared-data runtime support; the current v12 gameplay gate remains closed.
 
 Data version 11 removes the standalone Berserk (Poison) definition, grant and
 legacy registry entry. The surviving Berserk (Damage) grant targets only
@@ -119,3 +119,15 @@ poison. Removing the blanket PlayerBuff.CustomUpdate prefix restores native
 periodic effects, including buff_pot_heal_long healing; float.MaxValue on the
 saved buff still provides permanent duration. No development-save migration is
 provided; regenerate seeds with matching version-11 data. The login gate stays closed.
+
+Version 12 corrects Cheese Patty's native craft ID: `сheese_patty` begins with
+U+0441 CYRILLIC SMALL LETTER ES. Its AP name remains `Create: Cheese patty`.
+AP item and location names use Latin letters, including existing Latin accents.
+Native craft/item/technology/phrase IDs must retain their exact game spelling;
+never transliterate them. Shared validation checks item labels, authored location
+labels and technology research location names, while leaving native IDs intact.
+Regression tests cover native recipe filtering and receipt, disabled Game of Crone,
+the legacy registry and native `Сomfort of faith` (U+0421) versus its AP names.
+The local audit checked 251 tracked project files, 34 native table exports and
+793 FlowGraphs; the only incorrect lookalikes found were the two Cheese Patty
+references corrected here. This is not a complete native-reference validator.
