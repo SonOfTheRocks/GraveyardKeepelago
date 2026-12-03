@@ -10,6 +10,23 @@ namespace GraveyardKeepelago.Tests;
 
 public sealed class NativeGrantRegressionTests
 {
+    [Theory]
+    [InlineData("ITEM_LEARN_CREATE_WOODEN_GRAVE_FENCE", 0, "destroy_wd_fence")]
+    [InlineData("ITEM_LEARN_CREATE_PROGRESSIVE_STONE_GRAVE_MARKER", 6, "destroy_grave_top_sculpt_stn_1")]
+    [InlineData("ITEM_LEARN_CREATE_PROGRESSIVE_STONE_GRAVE_MARKER", 7, "destroy_grave_top_sculpt_stn_2")]
+    public void GraveMaterialRecoveryIsControlledAndGrantedAtTheCorrectStage(string key, int stage, string nativeID)
+    {
+        var contract = ClientContractLoader.LoadDefault();
+        var catalog = TechnologyCatalog.LoadDefault();
+        var service = new LocationTriggerService(Mock.Of<ILocationChecker>(), new LocationTriggerRegistry(contract, [], catalog));
+        var checks = new TechnologyGameChecks(service, catalog, contract.Items.Values, []);
+        Assert.Empty(checks.GetCrafts([nativeID]));
+        var grant = Assert.IsType<UnlockGrant>(new ItemGrantFactory(contract.Items.Values, Mock.Of<ILogger>())
+            .Create(contract.Items[key].Name, stage));
+        Assert.Contains(grant.Unlocks, unlock => unlock.Type == GameModifications.PlayerUtilities.UnlockType.Craft
+            && TechnologyGameChecks.Canonical(unlock.ID) == nativeID);
+    }
+
     // Independently checked native IDs from the Paper crafting/Paper production,
     // bee, lighting, engineering and soul-writing technology definitions.
     [Theory]

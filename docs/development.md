@@ -68,7 +68,7 @@ Miss Chain's relationship. The corrected native recipe IDs are controlled by
 the same technology filtering and receipt code; native research cannot grant
 them early. AP item names, network IDs and counts are unchanged. Both consumers
 pin the same shared revision. Version 11 additionally removes the negative
-Berserk reward; the current build requires newly generated version-12 seeds.
+Berserk reward; the current build requires newly generated version-13 seeds.
 NativeGrantRegressionTests covers the recipe-filter/receipt boundary and the
 literal NPC ID. This data update does not enable versioned gameplay.
 
@@ -110,7 +110,7 @@ The Windows smoke test copies only the packaged client to an isolated directory.
 It checks type discovery, BepInEx metadata, merged dependencies, and initialization
 of the local ID cache without sidecar tables. It does not start Unity or connect to
 a multiworld. The package is for testing the existing client runtime. Use a client
-with matching shared-data runtime support; the current v12 gameplay gate remains closed.
+with matching shared-data runtime support; the current v13 gameplay gate remains closed.
 
 Data version 11 removes the standalone Berserk (Poison) definition, grant and
 legacy registry entry. The surviving Berserk (Damage) grant targets only
@@ -131,3 +131,7 @@ the legacy registry and native `Сomfort of faith` (U+0421) versus its AP names.
 The local audit checked 251 tracked project files, 34 native table exports and
 793 FlowGraphs; the only incorrect lookalikes found were the two Cheese Patty
 references corrected here. This is not a complete native-reference validator.
+
+Version 13 corrects three native grave material-recovery recipe IDs and removes
+five nonexistent secondary craft tokens. Progressive counts and AP names/IDs are
+unchanged. See [the audit and game-test checklist](runtime-contract-audit.md).
