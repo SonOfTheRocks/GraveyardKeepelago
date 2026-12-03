@@ -11,10 +11,24 @@ namespace GraveyardKeepelago.Archipelago;
 internal sealed class ItemPacketReceiver : IDisposable
 {
     private readonly ReceivedItemHistory _history = new();
+    private volatile bool _sessionValidated;
+    private volatile bool _disposed;
 
     public IArchipelagoSession Session { get; }
     public SlotData Slot { get; }
     public IReadOnlyList<NetworkItem> History => _history.Snapshot;
+    public bool IsSessionValidated => _sessionValidated && !_disposed;
+
+    // Called on the game thread. Packets may be buffered before native DLC
+    // validation, but they must not be delivered during that handoff.
+    internal bool TryValidateSession(Func<bool> isCurrent, Func<bool> validate)
+    {
+        if (_disposed || !isCurrent() || !validate() || !isCurrent() || _disposed)
+            return false;
+
+        _sessionValidated = true;
+        return IsSessionValidated;
+    }
 
     public ItemPacketReceiver(IArchipelagoSession session, SlotData slot)
     {
@@ -32,6 +46,7 @@ internal sealed class ItemPacketReceiver : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         Session.Socket.PacketReceived -= Receive;
     }
 

@@ -75,7 +75,15 @@ literal NPC ID. This data update does not enable versioned gameplay.
 Enabled DLCs must also be installed. The initial check uses the native DLC
 availability API. Reconnect repeats it on the next game-thread update before
 check synchronization or item/trap processing, including when no save is bound.
-The network callback only reads immutable slot metadata and reports its result.
+The network callback reads immutable slot metadata and replaces the item receiver
+with an unvalidated receiver. It may buffer item packets, but delivery, queued
+traps, check synchronization and goals require a validated current receiver.
+UpdateSaveChecks repeats contract and native DLC validation on the game thread,
+then enables that receiver only if its session and slot are still current.
+Disposal revokes readiness permanently. Pending validation belongs to the
+receiver rather than a one-shot success flag, so clearing/changing a save cannot
+discard the required native check. The initial login enables its receiver only
+after its existing contract and native DLC checks have succeeded.
 
 Tests cover all eight enabled combinations, all 64 enabled/installed combinations,
 invalid and missing fields, numeric boundaries, immutable snapshots, changed

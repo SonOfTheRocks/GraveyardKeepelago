@@ -29,7 +29,6 @@ namespace GraveyardKeepelago.Archipelago
     // Most of this class is based on the Stardew Archipelago Mod: https://github.com/agilbert1412/StardewArchipelago/blob/main/StardewArchipelago/Archipelago/StardewArchipelagoClient.cs
     public class GKArchipelagoClient : ArchipelagoClient
     {
-        private const int ReconnectSucceeded = 1;
         private const int ReconnectRejected = 2;
 
         private readonly Harmony _harmony;
@@ -77,39 +76,41 @@ namespace GraveyardKeepelago.Archipelago
             if (!baseResult.Success)
                 return baseResult;
 
-            var versionRejection = GetConnectionRejection(SlotData);
+            var slot = SlotData;
+            var versionRejection = GetConnectionRejection(slot);
             if (versionRejection != null)
             {
                 DisconnectPermanently();
                 return versionRejection;
             }
 
-            var dlcRejection = GetDLCRejection();
+            var dlcRejection = GetDLCRejection(slot);
             if (dlcRejection != null)
             {
                 DisconnectPermanently();
                 return dlcRejection;
             }
 
-            StartReceivingItems();
+            var receiver = StartReceivingItems(slot);
+            // Both contract and native DLC checks above completed on this thread.
+            receiver?.TryValidateSession(() => IsCurrentItemConnectionCandidate(receiver), () => true);
             return baseResult;
         }
 
-        private void StartReceivingItems()
+        private ItemPacketReceiver StartReceivingItems(SlotData slot)
         {
-            var slot = SlotData;
             if (!IsConnected || slot == null || !slot.HasDataVersion)
-                return;
+                return null;
 
             var session = GetSession();
             if (session == null)
-                return;
+                return null;
 
             ItemPacketReceiver receiver;
             lock (_itemReceiverLock)
             {
-                if (!IsConnected || !session.Socket.Connected || SlotData != slot)
-                    return;
+                if (!IsConnected || !ReferenceEquals(GetSession(), session) || !session.Socket.Connected || SlotData != slot)
+                    return null;
 
                 var previous = _itemPackets;
                 receiver = new ItemPacketReceiver(session, slot);
@@ -125,6 +126,7 @@ namespace GraveyardKeepelago.Archipelago
             {
                 Logger.LogWarning($"Could not request the initial AP item history: {ex.Message}");
             }
+            return receiver;
         }
 
         // Initial login and reconnect must use the same fail-closed contract check.
@@ -133,8 +135,8 @@ namespace GraveyardKeepelago.Archipelago
                 : slot.GetConnectionRejection(previous);
 
         // Native availability checks run only on the game thread.
-        private FailedConnectionResult GetDLCRejection()
-            => SlotData.DLCs.IsDLCStateCorrect(out var missing) ? null : new MissingDLCsConnectionResult(missing);
+        private FailedConnectionResult GetDLCRejection(SlotData slot)
+            => slot.DLCs.IsDLCStateCorrect(out var missing) ? null : new MissingDLCsConnectionResult(missing);
 
         private void StopReceivingItems()
         {
@@ -243,14 +245,25 @@ namespace GraveyardKeepelago.Archipelago
                 return;
             }
 
-            if (reconnectResult == ReconnectSucceeded && IsConnected)
+            var receiver = _itemPackets;
+            var reconnected = false;
+            if (receiver != null && !receiver.IsSessionValidated)
             {
-                var dlcRejection = GetDLCRejection();
-                if (dlcRejection != null)
+                FailedConnectionResult rejection = null;
+                reconnected = receiver.TryValidateSession(() => IsCurrentItemConnectionCandidate(receiver), () =>
                 {
-                    Logger.LogError(dlcRejection.Message);
-                    ClearSaveChecks();
-                    DisconnectPermanently();
+                    rejection = GetConnectionRejection(receiver.Slot, _goalSlot) ?? GetDLCRejection(receiver.Slot);
+                    return rejection == null;
+                });
+                if (!reconnected)
+                {
+                    // A stale validation must never disconnect a newer session.
+                    if (rejection != null && IsCurrentItemConnectionCandidate(receiver))
+                    {
+                        Logger.LogError(rejection.Message);
+                        ClearSaveChecks();
+                        DisconnectPermanently();
+                    }
                     return;
                 }
             }
@@ -261,9 +274,9 @@ namespace GraveyardKeepelago.Archipelago
                 return;
             }
 
-            if (reconnectResult == ReconnectSucceeded && IsConnected)
+            if (reconnected && IsCurrentItemConnection(receiver))
             {
-                if (SlotData.HasDataVersion) SyncSaveChecks(_itemPackets?.Session);
+                if (SlotData.HasDataVersion) SyncSaveChecks(receiver.Session);
                 else
                 {
                     var session = GetSession();
@@ -284,6 +297,7 @@ namespace GraveyardKeepelago.Archipelago
             var slot = SlotData;
             bool IsReady() => _goalManager != null && _saveChecks != null && IsCurrentCheckSave(save) &&
                 IsConnected && session != null && ReferenceEquals(GetSession(), session) && session.Socket.Connected &&
+                (!slot.HasDataVersion || IsCurrentItemConnection(_itemPackets)) &&
                 session.ConnectionInfo.Game == GameName && slot == SlotData && slot == _goalSlot &&
                 slot.GetGoalRejection() == null && _saveChecks.Progress.Identity == GetIdentity(session);
             if (!IsReady()) return;
@@ -301,11 +315,14 @@ namespace GraveyardKeepelago.Archipelago
         }
 
         private bool IsCurrentItemConnection(ItemPacketReceiver receiver)
+            => receiver?.IsSessionValidated == true && IsCurrentItemConnectionCandidate(receiver);
+
+        private bool IsCurrentItemConnectionCandidate(ItemPacketReceiver receiver)
         {
             if (receiver == null || receiver != _itemPackets || !IsConnected)
                 return false;
 
-            if (!receiver.Session.Socket.Connected || receiver.Slot != SlotData)
+            if (!ReferenceEquals(GetSession(), receiver.Session) || !receiver.Session.Socket.Connected || receiver.Slot != SlotData)
                 return false;
 
             return receiver.Session.ConnectionInfo.Game == GameName;
@@ -320,7 +337,8 @@ namespace GraveyardKeepelago.Archipelago
         }
         private void SyncSaveChecks(IArchipelagoSession session)
         {
-            if (session == null)
+            var receiver = _itemPackets;
+            if (session == null || !IsCurrentItemConnection(receiver) || !ReferenceEquals(receiver.Session, session))
                 return;
 
             var activeIDs = new HashSet<long>(session.Locations.AllLocations);
@@ -431,7 +449,9 @@ namespace GraveyardKeepelago.Archipelago
 
         protected override void OnReconnectSuccess()
         {
-            var rejection = GetConnectionRejection(SlotData, _goalSlot);
+            StopReceivingItems();
+            var slot = SlotData;
+            var rejection = GetConnectionRejection(slot, _goalSlot);
             if (rejection != null)
             {
                 Logger.LogError(rejection.Message);
@@ -440,9 +460,9 @@ namespace GraveyardKeepelago.Archipelago
                 return;
             }
 
-            StartReceivingItems();
-            // Game-save reads and replay run on the Unity thread.
-            Interlocked.Exchange(ref _reconnectResult, ReconnectSucceeded);
+            StartReceivingItems(slot);
+            // The new receiver stays unvalidated until UpdateSaveChecks runs.
+            // Readiness lives on that receiver, so changing saves cannot lose it.
             base.OnReconnectSuccess();
         }
 
