@@ -1,11 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using Archipelago.MultiClient.Net.Models;
 using BepInEx;
+using BepInEx.Configuration;
 using GraveyardKeepelago.Archipelago;
 using GraveyardKeepelago.GameModifications;
 using GraveyardKeepelago.GameModifications.Patches;
+using GraveyardKeepelago.GameModifications.UI;
 using GraveyardKeepelago.Items;
 using GraveyardKeepelago.Items.Traps;
 using GraveyardKeepelago.Locations;
@@ -29,6 +32,7 @@ namespace GraveyardKeepelago
         public static Plugin Instance;
         
         private ILogger _logger;
+        private ConnectionLogger _connectionLogger;
         private Harmony _harmony;
         private Harmony _saveChecksHarmony;
         private GKArchipelagoClient _archipelago;
@@ -39,12 +43,18 @@ namespace GraveyardKeepelago
         private LocationPatcher _locationsPatcher;
         private GKItemRegistry _registry;
         private PlayerActions _playerActions;
+        private readonly ManualConnectionSession _manualConnection = new();
+        private MainMenuConnectionWindow _connectionWindow;
+        private ConfigEntry<string> _serverHost, _slotName, _password;
+        private ConfigEntry<int> _serverPort;
+        private bool _gameLogicPatched;
+        private bool _hasStartedThisSave;
         
         private ArchipelagoConnectionInfo APConnectionInfo { get; set; }
         
         /*public ArchipelagoStateDto State { get; set; }*/
         
-        public bool IsInGame { get; private set; }
+        public bool IsInGame => _manualConnection.IsInGame;
         internal QuestFlowChecks QuestFlowChecks => _archipelago?.QuestFlowChecks;
         internal LocationTriggerService GetLocationTriggers(GameSave save) => _archipelago?.GetLocationTriggers(save);
         internal TechnologyGameChecks GetTechnologyChecks(GameSave save) => _archipelago?.GetTechnologyChecks(save);
@@ -63,7 +73,8 @@ namespace GraveyardKeepelago
                 Logger.LogInfo($"Loading {PluginInfo.PLUGIN_GUID}...");
                 Instance = this;
 
-                _logger = new LogHandler(Logger);
+                _connectionLogger = new ConnectionLogger(new LogHandler(Logger));
+                _logger = _connectionLogger;
 
                 _harmony = new Harmony(PluginInfo.PLUGIN_NAME);
                 //_harmony.PatchAll();
@@ -86,7 +97,13 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(MoveWorldItemCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(MoveWorldItemToBagCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(PreserveReceivedItemProvenancePatch)).Patch();
-                IsInGame = false;
+                _saveChecksHarmony.CreateClassProcessor(typeof(NativeFormKeyboardFocusPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TextInputShortcutPatch)).Patch();
+                BindConnectionConfig();
+                _connectionWindow = new MainMenuConnectionWindow(
+                    GetConfiguredConnectionSettings(), ConnectFromMainMenu, DisconnectFromMainMenu,
+                    () => _archipelago.IsConnected, () => IsInGame,
+                    _logger.LogError, _logger.LogInfo, ReconnectFromMenu);
                 
                 //DumpUtils.DumpAllFlowScripts(_logger);
                 //return;
@@ -111,7 +128,13 @@ namespace GraveyardKeepelago
         private void Update()
         {
             KeyDispatcher.Update();
+            if (IsInGame && (!_manualConnection.IsCurrentSave(MainGame.me?.save) ||
+                (_hasStartedThisSave && !MainGame.game_started && GUIElements.me?.main_menu?.is_shown == true)))
+                ClearSaveChecks();
+            if (IsInGame && MainGame.game_started) _hasStartedThisSave = true;
+            _connectionWindow?.Update();
             _archipelago?.UpdateSaveChecks();
+            if (!IsInGame) return;
             if (IsGameReadyForGoals())
                 _archipelago?.UpdateGoalCompletion(Time.unscaledTime);
             UpdateReceivedItems();
@@ -208,66 +231,144 @@ namespace GraveyardKeepelago
         private void ResetArchipelago()
         {
             ClearSaveChecks();
-            _archipelago.DisconnectPermanently();
+            _manualConnection.Clear();
+            _archipelago?.DisconnectPermanently();
             
-            _harmony.UnpatchSelf();
+            _harmony?.UnpatchSelf();
             _locationsPatcher?.CleanEvents();
             _gameModificationsPatcher?.CleanEvents();
+            _gameLogicPatched = false;
         }
 
         private void OnDestroy()
         {
-            ClearSaveChecks();
+            _connectionWindow?.Dispose();
+            ResetArchipelago();
             _saveChecksHarmony?.UnpatchSelf();
         }
 
         public void EnterGame()
         {
-            if (IsInGame)
-                return;
-            
-            if (!ConnectToArchipelago())
-                return;
-
-            InitializeAfterConnection();
-            
-            IsInGame = true;
+            var save = MainGame.me?.save;
+            if (_manualConnection.IsCurrentSave(save)) return;
+            try
+            {
+                _manualConnection.TryEnterSave(save, _archipelago.IsConnected, InitializeAfterConnection);
+            }
+            catch (Exception)
+            {
+                ClearSaveChecks();
+                _manualConnection.Clear();
+                _archipelago.DisconnectPermanently();
+                _logger.LogError("Cannot activate Archipelago for this save. Check the slot contract and save identity before connecting again.");
+            }
         }
 
-        private bool ConnectToArchipelago()
+        private void BindConnectionConfig()
         {
-            APConnectionInfo = new ArchipelagoConnectionInfo(
-                "archipelago.gg", 
-                40519, 
-                "Player1", 
-                true);
-            
-            /*
-            APConnectionInfo = new ArchipelagoConnectionInfo(
-                "127.0.0.1",
-                38281,
-                "Player",
-                false
-            );
-            */
-            
-            if (APConnectionInfo != null && !_archipelago.IsConnected)
+            const string section = "Archipelago";
+            _serverHost = Config.Bind(section, "ServerHost", string.Empty, "Archipelago server hostname or IP address.");
+            _serverPort = Config.Bind(section, "ServerPort", 38281, "Archipelago server port.");
+            _slotName = Config.Bind(section, "SlotName", string.Empty, "Slot name used when the multiworld was generated.");
+            _password = Config.Bind(section, "Password", string.Empty, "Optional room password. Stored as plain text in the local BepInEx configuration.");
+        }
+
+        private ConnectionSettings GetConfiguredConnectionSettings()
+            => new(_serverHost.Value, _serverPort.Value, _slotName.Value, _password.Value, false);
+
+        private void SaveConnectionSettings(ConnectionSettings settings)
+        {
+            _serverHost.Value = settings.Host;
+            _serverPort.Value = settings.Port;
+            _slotName.Value = settings.SlotName;
+            _password.Value = settings.Password;
+            Config.Save();
+        }
+
+        private bool ConnectFromMainMenu(ConnectionSettings settings, out string message)
+        {
+            if (IsInGame || MainGame.game_started || MainGame.game_starting)
             {
-                var connectionResult = _archipelago.ConnectToMultiworld(APConnectionInfo);
-                if (!connectionResult.Success)
+                message = "Connect from the title screen before loading an AP save.";
+                return false;
+            }
+            if (!settings.TryCreateConnectionInfo(out var connectionInfo, out message)) return false;
+            if (_archipelago.IsConnected)
+            {
+                message = "Disconnect before changing the server or slot.";
+                return false;
+            }
+            _manualConnection.Clear();
+            _connectionLogger.Protect(settings);
+            try
+            {
+                SaveConnectionSettings(settings);
+                APConnectionInfo = connectionInfo;
+                var result = _archipelago.ConnectToMultiworld(connectionInfo);
+                if (!result.Success)
                 {
+                    _archipelago.DisconnectPermanently();
                     APConnectionInfo = null;
-                    _logger.LogError($"Failed to connect to Archipelago: {connectionResult.Message}");
+                    message = _connectionLogger.Redact(result.Message);
+                    _logger.LogError(message);
                     return false;
                 }
+                _manualConnection.ConnectedFromMenu();
+                message = "Connected. Load the matching Archipelago save.";
+                return true;
             }
-            
-            _logger.LogMessage($"Connected to Archipelago as {_archipelago.SlotData.SlotName}");
+            catch (Exception ex)
+            {
+                _archipelago.DisconnectPermanently();
+                APConnectionInfo = null;
+                message = "Connection failed. Check the settings and server, then try again.";
+                _logger.LogError($"{message} {ex.Message}");
+                return false;
+            }
+        }
+
+        private bool DisconnectFromMainMenu(out string message)
+        {
+            if (IsInGame || MainGame.game_started || MainGame.game_starting)
+            {
+                message = "Leave the save before changing the connection.";
+                return false;
+            }
+            ClearSaveChecks();
+            _manualConnection.Clear();
+            _archipelago.DisconnectPermanently();
+            APConnectionInfo = null;
+            message = "Disconnected";
             return true;
+        }
+
+        private bool ReconnectFromMenu(out string message)
+        {
+            message = "Reconnection failed. Check the server and try again.";
+            if (!IsInGame || !_manualConnection.IsCurrentSave(MainGame.me?.save)) return false;
+            try
+            {
+                if (!_archipelago.MakeSureConnected(0)) return false;
+                // Reuse current receiver validation, including native DLC checks on this game thread.
+                _archipelago.UpdateSaveChecks();
+                if (!_archipelago.IsConnected || !_archipelago.IsSaveBound(MainGame.me?.save) ||
+                    !_archipelago.IsCurrentItemSave(_archipelago.ItemPackets, _archipelago.ReceivedItems)) return false;
+                message = "Connected. Pending checks, items and goals will be synchronized.";
+                return true;
+            }
+            catch (Exception)
+            {
+                _archipelago.DisconnectPermanently();
+                return false;
+            }
         }
 
         private void InitializeAfterConnection()
         {
+            BindSaveChecks();
+            if (!_archipelago.IsSaveBound(MainGame.me?.save))
+                throw new InvalidDataException("The active save could not be bound to the authenticated session.");
+
             var registry = new GKItemRegistry();
             var factory = new GKItemFactory(_playerActions);
             factory.BuildAll(registry);
@@ -282,10 +383,10 @@ namespace GraveyardKeepelago
             _itemManager = new APItemManager(_logger, _harmony, _archipelago, _locationChecker, registry, trapExecutor/*, State.ItemsReceived*/);
             
             _locationsPatcher = new LocationPatcher(_logger, _harmony, _archipelago, _locationChecker, registry);
-            _gameModificationsPatcher.PatchAllGameLogic();
-            if (!_archipelago.SlotData.HasDataVersion)
+            if (!_gameLogicPatched) _gameModificationsPatcher.PatchAllGameLogic();
+            if (!_gameLogicPatched && !_archipelago.SlotData.HasDataVersion)
                 _locationsPatcher.ReplaceAllLocationsRewardsWithChecks();
-            BindSaveChecks();
+            _gameLogicPatched = true;
         }
 
         internal void OnNewSaveForChecks()
@@ -302,8 +403,13 @@ namespace GraveyardKeepelago
 
         internal void ClearSaveChecks()
         {
+            _manualConnection.LeaveSave();
+            _hasStartedThisSave = false;
             _newSaveForChecks = null;
             _archipelago?.ClearSaveChecks();
+            _itemManager = null;
+            _locationsPatcher?.CleanEvents();
+            _gameModificationsPatcher?.CleanEvents();
         }
 
         private void OnItemReceived()
