@@ -26,5 +26,3 @@ Connections require explicit valid goal, DLC and version fields; missing data ve
 ## Features
 
 This mod can (depending on your chosen settings for the .apworld)
-
-See the [runtime contract audit and pending game tests](docs/runtime-contract-audit.md).

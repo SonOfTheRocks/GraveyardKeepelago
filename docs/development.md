@@ -134,4 +134,4 @@ references corrected here. This is not a complete native-reference validator.
 
 Version 13 corrects three native grave material-recovery recipe IDs and removes
 five nonexistent secondary craft tokens. Progressive counts and AP names/IDs are
-unchanged. See [the audit and game-test checklist](runtime-contract-audit.md).
+unchanged.
