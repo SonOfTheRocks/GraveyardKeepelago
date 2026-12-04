@@ -32,6 +32,23 @@ explicitly to copy the loose development files to a separate directory.
 
 ## Slot data contract
 
+The title-screen connection form owns manual login. Its settings use the existing
+BepInEx configuration section `Archipelago` (`ServerHost`, `ServerPort`, `SlotName`,
+`Password`); host and slot have empty defaults. Passwords are stored locally as
+plain text. A connection logger redacts configured host, slot and password from
+all log levels, retaining redactions for late callbacks from earlier connections.
+DeathLink remains off and is not offered in this form.
+
+An explicit successful menu login is required before save activation. The active
+save is tracked by reference: repeated load callbacks do not initialize it twice.
+Selecting another save, stopping play and destroying the plugin revoke the active
+save state and clear its item grants, pending traps, checks and goal manager.
+Game logic patches are installed once rather than duplicated on reload. Automatic
+and pause-menu reconnect use the current receiver's validation path; no menu action
+skips the contract, authenticated identity or game-thread DLC checks. Returning to
+the title screen permits changing connections; a socket loss within an AP save
+keeps its connection settings locked.
+
 Initial connection, reconnect and save binding share the same rejection path.
 All slots require these fields; there is no fallback for unreleased older seeds:
 
