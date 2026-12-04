@@ -13,6 +13,20 @@ The apworld can be found [here] (Not yet available)
 * Download this mod from the [releases page](https://github.com/SonOfTheRocks/GraveyardKeepelago/releases)
 * Put this mod (the .dll file) in the BepInEx/plugins folder
 
+## Connection
+
+Open the Archipelago button on the title screen, enter the server as `host:port`,
+your slot name and optional room password, then select **Connect** before loading
+the matching AP save. Loading a save alone does not connect or activate AP.
+Settings are stored in the local BepInEx configuration, including the password in
+plain text; the password field is masked in the dialog and credentials are redacted
+from client logs. Server and slot start empty.
+
+The pause menu's **Connection** entry offers **Reconnect** after connection loss.
+Server and slot remain fixed while an AP save is active. Return to the title screen
+to disconnect or change them. The versioned-login gate is still closed, so matching
+slots currently report a connection failure as well.
+
 ## Building from source
 
 Run `git submodule update --init` before building. The client embeds the shared data in its DLL.
