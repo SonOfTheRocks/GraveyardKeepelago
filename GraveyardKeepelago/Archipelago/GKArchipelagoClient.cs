@@ -157,6 +157,8 @@ namespace GraveyardKeepelago.Archipelago
         private bool IsCurrentCheckSave(GameSave save)
             => save != null && ReferenceEquals(_checkSave, save) && ReferenceEquals(MainGame.me?.save, save);
 
+        internal bool IsSaveBound(GameSave save) => _saveChecks != null && IsCurrentCheckSave(save);
+
         internal void BindSaveChecks(GameSave save, bool newSave)
         {
             if (save == null || ReferenceEquals(_checkSave, save) || !IsConnected ||
@@ -380,9 +382,11 @@ namespace GraveyardKeepelago.Archipelago
 
         protected override void InitializeDeathLink()
         {
+            base.InitializeDeathLink();
+            // Menu login and retries must not install native hooks for an unsupported feature.
+            if (!DeathLink) return;
             _deathManager = new DeathManager(this.Logger, _harmony, this);
             _deathManager.HookIntoDeathLinkEvents();
-            base.InitializeDeathLink();
         }
 
         protected override void OnMessageReceived(LogMessage message)
@@ -420,7 +424,6 @@ namespace GraveyardKeepelago.Archipelago
 
         protected override void OnPacketReceived(ArchipelagoPacketBase packet)
         {
-            this.Logger.LogInfo("Packet received: " + packet.ToString());
         }
 
         protected override void KillPlayerDeathLink(DeathLink deathlink)
