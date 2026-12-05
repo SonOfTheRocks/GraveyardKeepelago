@@ -85,6 +85,10 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(QuestFlowPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(ExistingSaveStartupPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(NewSaveStartupPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(SaveSlotListShowPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(SaveSlotListSelectPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(SaveSlotListHoverPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(SaveSlotListOutPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(LoadedSaveChecksPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(ClearSaveChecksPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(StopPlayingSaveChecksPatch)).Patch();
