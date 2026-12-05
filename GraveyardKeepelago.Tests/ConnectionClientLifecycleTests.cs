@@ -13,6 +13,7 @@ public class ConnectionClientLifecycleTests
     public void MenuSessionSetupAndRepeatedCleanupWithDeathLinkOffNeedNoNativeHooks()
     {
         var client = new MenuClient();
+        Assert.Null(client.GetSaveStartupGuard());
         for (var attempt = 0; attempt < 2; attempt++)
         {
             // Reproduce library setup after authentication without opening a socket or bypassing the login gate.
@@ -25,9 +26,11 @@ public class ConnectionClientLifecycleTests
             Assert.True(client.IsConnected);
             Assert.False(client.DeathLink);
             Assert.Null(client.ItemPackets);
+            Assert.Throws<InvalidDataException>(() => client.GetSaveStartupGuard());
             client.DisconnectAndCleanup();
             Assert.False(client.IsConnected);
             Assert.Null(client.ItemPackets);
+            Assert.Null(client.GetSaveStartupGuard());
         }
     }
 

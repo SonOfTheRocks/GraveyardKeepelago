@@ -14,6 +14,9 @@ public sealed class SaveStartupGuard
     private readonly int _slot;
     public SaveStartupGuard(string seed, int team, int slot) { _seed = seed; _team = team; _slot = slot; }
 
+    internal bool Matches(SaveStartupGuard other)
+        => other != null && (_seed, _team, _slot) == (other._seed, other._team, other._slot);
+
     public static void ContinueLoadedSave(SaveStartupGuard connectedGuard, IList<string> records, Action continueLoading)
     {
         if (connectedGuard != null)
