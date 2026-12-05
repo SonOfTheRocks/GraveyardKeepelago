@@ -30,6 +30,18 @@ contain both managed game assemblies used by the project.
 Build and test write to the projects' output directories. Set `PluginsPath`
 explicitly to copy the loose development files to a separate directory.
 
+## Save startup validation
+
+`SaveStartupGuard` and `SaveSlotEligibility` provide startup validation without
+Unity or network calls. They are groundwork; native load/new-game callbacks and
+the save-slot menu do not call them yet. The versioned-login gate stays closed.
+
+Without a connection, vanilla records are accepted and every AP progress namespace
+is rejected, including corrupt or future versions. A connected guard validates the
+existing progress record against authenticated seed/team/slot without rewriting it.
+Only the new-game path creates a record, before invoking the first-save callback;
+any existing AP binding is rejected. The current progress format is unchanged.
+
 ## Slot data contract
 
 The title-screen connection form owns manual login. Its settings use the existing
