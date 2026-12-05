@@ -13,7 +13,7 @@ namespace GraveyardKeepelago.Progression;
 internal sealed class SaveProgress
 {
     internal const string RecordPrefix = "graveyard_keepelago:progress:v1:";
-    private const string RecordNamespace = "graveyard_keepelago:progress:";
+    internal const string RecordNamespace = "graveyard_keepelago:progress:";
 
     private readonly IList<string> _records;
 
