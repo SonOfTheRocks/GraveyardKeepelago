@@ -2,12 +2,6 @@ using HarmonyLib;
 
 namespace GraveyardKeepelago.Locations.Patches;
 
-[HarmonyPatch(typeof(GameSave), nameof(GameSave.CreateNewSave))]
-internal static class NewSaveChecksPatch
-{
-    private static void Postfix() => Plugin.Instance?.OnNewSaveForChecks();
-}
-
 [HarmonyPatch(typeof(PlayerComponent), nameof(PlayerComponent.SpawnPlayer))]
 internal static class LoadedSaveChecksPatch
 {

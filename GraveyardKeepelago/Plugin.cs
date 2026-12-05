@@ -14,6 +14,7 @@ using GraveyardKeepelago.Items.Traps;
 using GraveyardKeepelago.Locations;
 using GraveyardKeepelago.Locations.Patches;
 using GraveyardKeepelago.Logic;
+using GraveyardKeepelago.Progression;
 using GraveyardKeepelago.Technologies;
 using GraveyardKeepelago.Utilities;
 using HarmonyLib;
@@ -37,7 +38,6 @@ namespace GraveyardKeepelago
         private Harmony _saveChecksHarmony;
         private GKArchipelagoClient _archipelago;
         private APItemManager _itemManager;
-        private GameSave _newSaveForChecks;
         private GameModificationsPatcher _gameModificationsPatcher;
         private GKLocationChecker _locationChecker;
         private LocationPatcher _locationsPatcher;
@@ -83,7 +83,8 @@ namespace GraveyardKeepelago
                 // Bind at graph startup, including graphs started before slot initialization.
                 _saveChecksHarmony = new Harmony($"{PluginInfo.PLUGIN_GUID}.SaveChecks");
                 _saveChecksHarmony.CreateClassProcessor(typeof(QuestFlowPatch)).Patch();
-                _saveChecksHarmony.CreateClassProcessor(typeof(NewSaveChecksPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(ExistingSaveStartupPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(NewSaveStartupPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(LoadedSaveChecksPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(ClearSaveChecksPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(StopPlayingSaveChecksPatch)).Patch();
@@ -389,23 +390,29 @@ namespace GraveyardKeepelago
             _gameLogicPatched = true;
         }
 
-        internal void OnNewSaveForChecks()
+        internal SaveStartupGuard ConnectedSaveGuard() => _archipelago?.GetSaveStartupGuard();
+
+        internal void RejectSaveStartup(string message)
         {
-            _newSaveForChecks = MainGame.me?.save;
-            BindSaveChecks();
+            ClearSaveChecks();
+            _logger.LogWarning($"Save rejected: {message}");
+            LoadingGUI.HideImmediate();
+            LoadingGUI.ShowBlackBackground(false);
+            GUIElements.me.saves.Hide();
+            GUIElements.me.dialog.OpenOK(message, () => GUIElements.me.main_menu.Open());
         }
 
         internal void BindSaveChecks()
         {
             var save = MainGame.me?.save;
-            _archipelago?.BindSaveChecks(save, ReferenceEquals(_newSaveForChecks, save));
+            // The new-game completion callback has already stored the binding before its first save.
+            _archipelago?.BindSaveChecks(save, newSave: false);
         }
 
         internal void ClearSaveChecks()
         {
             _manualConnection.LeaveSave();
             _hasStartedThisSave = false;
-            _newSaveForChecks = null;
             _archipelago?.ClearSaveChecks();
             _itemManager = null;
             _locationsPatcher?.CleanEvents();

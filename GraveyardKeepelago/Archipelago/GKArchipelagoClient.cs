@@ -14,6 +14,7 @@ using GraveyardKeepelago.Archipelago.ConnectionResults;
 using GraveyardKeepelago.Deathlink;
 using GraveyardKeepelago.Locations;
 using GraveyardKeepelago.Logic;
+using GraveyardKeepelago.Progression;
 using GraveyardKeepelago.Technologies;
 using GraveyardKeepelago.Goals;
 using Archipelago.MultiClient.Net.Enums;
@@ -318,6 +319,16 @@ namespace GraveyardKeepelago.Archipelago
 
         private bool IsCurrentItemConnection(ItemPacketReceiver receiver)
             => receiver?.IsSessionValidated == true && IsCurrentItemConnectionCandidate(receiver);
+
+        internal SaveStartupGuard GetSaveStartupGuard()
+        {
+            if (!IsConnected) return null;
+            var receiver = _itemPackets;
+            if (!IsCurrentItemConnection(receiver))
+                throw new InvalidDataException("The Archipelago connection has not finished validation. Reconnect before starting a save.");
+            var identity = GetIdentity(receiver.Session);
+            return new SaveStartupGuard(identity.Seed, identity.Team, identity.Slot);
+        }
 
         private bool IsCurrentItemConnectionCandidate(ItemPacketReceiver receiver)
         {

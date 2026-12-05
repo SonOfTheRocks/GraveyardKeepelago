@@ -33,14 +33,24 @@ explicitly to copy the loose development files to a separate directory.
 ## Save startup validation
 
 `SaveStartupGuard` and `SaveSlotEligibility` provide startup validation without
-Unity or network calls. They are groundwork; native load/new-game callbacks and
-the save-slot menu do not call them yet. The versioned-login gate stays closed.
+Unity or network calls. Native load/new-game callbacks now use the guard; the
+save-slot menu does not inspect or disable individual rows yet. The versioned-login
+gate stays closed.
 
 Without a connection, vanilla records are accepted and every AP progress namespace
 is rejected, including corrupt or future versions. A connected guard validates the
 existing progress record against authenticated seed/team/slot without rewriting it.
 Only the new-game path creates a record, before invoking the first-save callback;
 any existing AP binding is rejected. The current progress format is unchanged.
+
+Loading validates the deserialized record before the native continuation assigns
+the active save and restores its world. New-game completion rechecks the selected
+connection and stores the binding before the first native save. The earlier
+CreateNewSave postfix no longer creates a binding before native initialization.
+Pending/unvalidated connections cannot authorize startup. Rejection clears AP
+runtime state, restores the previous selected slot on load, and returns to the
+title screen through the native error dialog; it never invokes the rejected
+loading/first-save continuation.
 
 ## Slot data contract
 
