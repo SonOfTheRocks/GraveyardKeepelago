@@ -52,6 +52,7 @@ namespace GraveyardKeepelago
         private bool _hasStartedThisSave;
         private ItemNotificationHud _itemNotificationHud;
         private bool _itemNotificationHudFailed;
+        private TechnologyRewardPreviews _treePreviewFeed;
         
         private ArchipelagoConnectionInfo APConnectionInfo { get; set; }
         
@@ -61,6 +62,7 @@ namespace GraveyardKeepelago
         internal QuestFlowChecks QuestFlowChecks => _archipelago?.QuestFlowChecks;
         internal LocationTriggerService GetLocationTriggers(GameSave save) => _archipelago?.GetLocationTriggers(save);
         internal TechnologyGameChecks GetTechnologyChecks(GameSave save) => _archipelago?.GetTechnologyChecks(save);
+        internal TechnologyRewardPreviews GetTechnologyPreviews(GameSave save) => _archipelago?.GetTechnologyPreviews(save);
         
         private void Awake()
         {
@@ -99,6 +101,10 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(UnlockTechnologyCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(RecipeBookUseCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(RecipeBookDialogCheckPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyTreeDrawScope)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyTreeVisibleRewardsPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyTreeRewardDataPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyTreeRewardTooltipPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(FinishedCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(UnlockCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(CollectWorldItemCheckPatch)).Patch();
@@ -143,6 +149,7 @@ namespace GraveyardKeepelago
             _connectionWindow?.Update();
             _archipelago?.UpdateSaveChecks();
             UpdateItemNotifications();
+            UpdateTechnologyPreviews();
             if (!IsInGame) return;
             if (IsGameReadyForGoals())
                 _archipelago?.UpdateGoalCompletion(Time.unscaledTime);
@@ -190,6 +197,27 @@ namespace GraveyardKeepelago
                 _itemNotificationHud?.Hide();
                 _logger.LogWarning("AP receipt HUD unavailable for this save. Item delivery continues normally.");
             }
+        }
+
+        private void UpdateTechnologyPreviews()
+        {
+            if (!IsInGame || GUIElements.me?.tech_tree?.is_shown != true) return;
+            try
+            {
+                var feed = GetTechnologyPreviews(MainGame.me?.save);
+                var refresh = !ReferenceEquals(_treePreviewFeed, feed);
+                _treePreviewFeed = feed;
+                if (feed?.Update(Time.unscaledTime) == true) refresh = true;
+                if (!refresh) return;
+                foreach (var item in GUIElements.me.tech_tree.GetComponentsInChildren<TechTreeGUIItem>(true))
+                {
+                    if (item.tech == null) continue;
+                    item.GetComponent<Tooltip>()?.ClearData();
+                    item.Draw(item.tech);
+                }
+                TooltipsManager.Redraw();
+            }
+            catch (Exception) { _logger.LogWarning("AP technology tree preview could not be refreshed."); }
         }
 
         private static bool IsGameReadyForGoals()
@@ -449,6 +477,7 @@ namespace GraveyardKeepelago
 
         internal void ClearSaveChecks()
         {
+            _treePreviewFeed = null;
             _itemNotificationHud?.Dispose();
             _itemNotificationHud = null;
             _itemNotificationHudFailed = false;

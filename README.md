@@ -32,6 +32,10 @@ Newly confirmed AP items appear briefly at the bottom right during gameplay.
 Messages wait while menus, dialogue or cinematics are open. Loading or reconnecting
 does not repeat items already confirmed in the save.
 
+The technology tree shows AP reward items and their recipients in native tooltips.
+Previews read placements without creating hints or checking locations. They require
+the matching connected AP save; book and quest reward dialogs keep their current display.
+
 ## Building from source
 
 Run `git submodule update --init` before building. The client embeds the shared data in its DLL.
