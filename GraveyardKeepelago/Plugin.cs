@@ -10,6 +10,7 @@ using GraveyardKeepelago.GameModifications;
 using GraveyardKeepelago.GameModifications.Patches;
 using GraveyardKeepelago.GameModifications.UI;
 using GraveyardKeepelago.Items;
+using GraveyardKeepelago.Journal;
 using GraveyardKeepelago.Items.Notifications;
 using GraveyardKeepelago.Items.Traps;
 using GraveyardKeepelago.Locations;
@@ -53,6 +54,7 @@ namespace GraveyardKeepelago
         private ItemNotificationHud _itemNotificationHud;
         private bool _itemNotificationHudFailed;
         private TechnologyRewardPreviews _treePreviewFeed;
+        private JournalWindow _journalWindow;
         
         private ArchipelagoConnectionInfo APConnectionInfo { get; set; }
         
@@ -95,7 +97,9 @@ namespace GraveyardKeepelago
                 _harmony = new Harmony(PluginInfo.PLUGIN_NAME);
                 //_harmony.PatchAll();
 
-                _archipelago = new GKArchipelagoClient(_logger, _harmony, OnItemReceived);
+                _archipelago = new GKArchipelagoClient(_logger, _harmony, OnItemReceived,
+                    Path.Combine(Paths.ConfigPath, "GraveyardKeepelago", "Journal"));
+                _journalWindow = new JournalWindow(_archipelago.Journal, _logger.LogWarning);
                 // Bind at graph startup, including graphs started before slot initialization.
                 _saveChecksHarmony = new Harmony($"{PluginInfo.PLUGIN_GUID}.SaveChecks");
                 _saveChecksHarmony.CreateClassProcessor(typeof(QuestFlowPatch)).Patch();
@@ -162,6 +166,8 @@ namespace GraveyardKeepelago
             if (IsInGame && MainGame.game_started) _hasStartedThisSave = true;
             _connectionWindow?.Update();
             _archipelago?.UpdateSaveChecks();
+            _archipelago?.UpdateJournal();
+            _journalWindow?.Update();
             UpdateItemNotifications();
             UpdateTechnologyPreviews();
             if (!IsInGame) return;
@@ -331,6 +337,7 @@ namespace GraveyardKeepelago
 
         private void OnDestroy()
         {
+            _journalWindow?.Dispose();
             _connectionWindow?.Dispose();
             ResetArchipelago();
             _saveChecksHarmony?.UnpatchSelf();
@@ -499,6 +506,7 @@ namespace GraveyardKeepelago
 
         internal void ClearSaveChecks()
         {
+            _journalWindow?.Close();
             _treePreviewFeed = null;
             RewardDialog.Clear();
             _itemNotificationHud?.Dispose();

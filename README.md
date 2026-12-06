@@ -40,6 +40,12 @@ consumption retain the existing behavior.
 Known Graveyard Keeper rewards use native game icons; other games and unavailable
 icons use the AP icon. Progressive rewards use their first stage as a fixed symbol.
 
+Open **Journal** from the pause menu to read received chat, item and system
+messages. The newest messages appear first; **Next page** cycles through a snapshot
+of the history and **Close** returns to the menu. Reopen to include newer messages.
+The latest 200 messages are stored per seed/team/slot in
+`BepInEx/config/GraveyardKeepelago/Journal`. This reader has no message input yet.
+
 ## Building from source
 
 Run `git submodule update --init` before building. The client embeds the shared data in its DLL.

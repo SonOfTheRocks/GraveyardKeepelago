@@ -16,6 +16,7 @@ using GraveyardKeepelago.Locations;
 using GraveyardKeepelago.Logic;
 using GraveyardKeepelago.Progression;
 using GraveyardKeepelago.Technologies;
+using GraveyardKeepelago.Journal;
 using GraveyardKeepelago.Goals;
 using Archipelago.MultiClient.Net.Enums;
 using Archipelago.MultiClient.Net.Packets;
@@ -47,6 +48,8 @@ namespace GraveyardKeepelago.Archipelago
         private GrantContext _grantContext;
         private GoalManager _goalManager;
         private SlotData _goalSlot;
+        internal JournalHistory Journal { get; }
+        private readonly Func<string, string> _redactJournal;
         internal PendingTrapRunner PendingTraps { get; private set; }
         
         public override string GameName => "Graveyard Keeper";
@@ -59,12 +62,14 @@ namespace GraveyardKeepelago.Archipelago
         internal ReceivedItemManager ReceivedItems => _receivedItems;
         internal GrantContext ItemGrantContext => _grantContext;
 
-        public GKArchipelagoClient(ILogger logger, Harmony harmony, Action itemReceivedFunction) :
+        public GKArchipelagoClient(ILogger logger, Harmony harmony, Action itemReceivedFunction, string journalDirectory = null) :
             base(logger,
                 new GKDataPackageCache("graveyard_keeper", "BepInEx", "plugins", "GraveyardKeepelago", "IdTables"),
                 itemReceivedFunction)
         {
             _harmony = harmony;
+            _redactJournal = logger is ConnectionLogger protectedLogger ? protectedLogger.Redact : text => text;
+            Journal = new JournalHistory(journalDirectory, Logger.LogWarning);
         }
 
         protected override void InitializeSlotData(string slotName, Dictionary<string, object> slotDataFields)
@@ -116,7 +121,7 @@ namespace GraveyardKeepelago.Archipelago
                     return null;
 
                 var previous = _itemPackets;
-                receiver = new ItemPacketReceiver(session, slot);
+                receiver = new ItemPacketReceiver(session, slot, _redactJournal);
                 _itemPackets = receiver;
                 previous?.Dispose();
             }
@@ -177,6 +182,15 @@ namespace GraveyardKeepelago.Archipelago
             => save != null && ReferenceEquals(_checkSave, save) && ReferenceEquals(MainGame.me?.save, save);
 
         internal bool IsSaveBound(GameSave save) => _saveChecks != null && IsCurrentCheckSave(save);
+
+        internal void UpdateJournal()
+        {
+            if (_saveChecks == null || !IsCurrentCheckSave(_checkSave)) { Journal.Leave(); return; }
+            var identity = _saveChecks.Progress.Identity;
+            Journal.Bind(identity.Seed, identity.Team, identity.Slot);
+            var receiver = _itemPackets;
+            if (_receivedItems != null && IsCurrentItemSave(receiver, _receivedItems)) Journal.Append(receiver.Journal.Drain());
+        }
 
         internal void BindSaveChecks(GameSave save, bool newSave)
         {
@@ -242,6 +256,7 @@ namespace GraveyardKeepelago.Archipelago
 
         internal void ClearSaveChecks()
         {
+            Journal.Leave();
             QuestFlowChecks.Clear();
             _locationTriggers = null;
             _technologyChecks = null;

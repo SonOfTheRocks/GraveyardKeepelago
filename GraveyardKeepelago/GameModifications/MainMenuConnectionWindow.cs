@@ -19,7 +19,7 @@ public sealed class MainMenuConnectionWindow : IDisposable
     private NativeConnectionButton _menuButton;
     private MainMenuGUI _menuButtonOwner;
     private InGameMenuGUI _pauseMenuOwner;
-    private NativePauseConnectionEntry _pauseMenuEntry;
+    private NativePauseMenuEntry _pauseMenuEntry;
     private ModalBackgroundLease _pauseBackground;
     private string _displayPrimary, _displayText;
     public bool IsOpen { get; private set; }
@@ -171,7 +171,7 @@ public sealed class MainMenuConnectionWindow : IDisposable
         _pauseMenuOwner = menu;
         try
         {
-            _pauseMenuEntry = new NativePauseConnectionEntry(menu, OpenNativeDialog);
+            _pauseMenuEntry = new NativePauseMenuEntry(menu, OpenNativeDialog);
             _logInfo?.Invoke("Connection entry added to the pause menu between Continue and Options.");
         }
         catch (Exception ex)
