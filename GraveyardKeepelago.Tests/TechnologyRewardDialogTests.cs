@@ -1,0 +1,162 @@
+using GraveyardKeepelago.Locations;
+using GraveyardKeepelago.Logic;
+using GraveyardKeepelago.Progression;
+using GraveyardKeepelago.Technologies;
+
+namespace GraveyardKeepelago.Tests;
+
+public sealed class TechnologyRewardDialogTests
+{
+    private const string Book = "Simple and Tasty - Unlock 1";
+    private const string Quest = "Tutorial - Enter Morgue with Corpse";
+    private static readonly Dictionary<string, long> Active = new() { [Book] = 30, [Quest] = 40, ["Hardspares - Unlock 1"] = 50 };
+    private static IReadOnlyDictionary<long, RewardPlacement> Results(string recipient = "René") =>
+        Active.Values.ToDictionary(id => id, id => new RewardPlacement { Item = "Crème " + id, Recipient = recipient, Game = "Other Game" });
+    private static TechnologyRewardPreviews Feed(Func<long[], Task<IReadOnlyDictionary<long, RewardPlacement>>>? fetch = null) =>
+        new(TechnologyCatalog.LoadDefault(), Active, _ => true, fetch ?? (_ => Task.FromResult(Results())),
+            _ => throw new Xunit.Sdk.XunitException("Unexpected failure"));
+
+    public static IEnumerable<object[]> DialogFlags()
+    {
+        foreach (var book in new[] { false, true })
+            for (var flags = 0; flags < 16; flags++)
+                yield return [book, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0];
+    }
+
+    [Theory]
+    [MemberData(nameof(DialogFlags))]
+    public void OnlyForcedBookAndQuestRewardsAreReplaced(bool book, bool forced, bool reveal, bool pseudotech, bool sharedGrant)
+    {
+        var feed = Feed(_ => throw new Xunit.Sdk.XunitException("Opening must not make network calls"));
+        var dialog = new TechnologyRewardDialog();
+        dialog.Open(feed, book ? "2min" : "First slice", book ? "recipe_2min" : null!, forced, reveal, pseudotech, sharedGrant);
+        Assert.Equal(forced && !reveal && !pseudotech && !sharedGrant, dialog.IsTracked);
+        if (dialog.IsTracked)
+            Assert.Equal(book ? Book : Quest, Assert.Single(dialog.Rows(feed)).Description);
+        else
+            Assert.Empty(dialog.Rows(feed));
+    }
+
+    [Theory]
+    [InlineData("2min", null)]
+    [InlineData("2min", "recipe_simple_snacks")]
+    [InlineData("Hardspares", null)]
+    [InlineData("unknown", null)]
+    [InlineData(null, null)]
+    public void UnrelatedDialogClearsPreviousRewardState(string? technology, string? usedBook)
+    {
+        var dialog = new TechnologyRewardDialog();
+        var feed = Feed();
+        dialog.Open(feed, "First slice", null!, true, false, false, false);
+        Assert.True(dialog.IsTracked);
+        dialog.Open(feed, technology!, usedBook!, true, false, false, false);
+        Assert.False(dialog.IsTracked);
+        Assert.Empty(dialog.Rows(feed));
+    }
+
+    [Fact]
+    public void PendingDialogRefreshesFromTheSharedFeedWithoutRepeatedScouting()
+    {
+        var result = new TaskCompletionSource<IReadOnlyDictionary<long, RewardPlacement>>();
+        var calls = 0;
+        var feed = Feed(_ => { calls++; return result.Task; });
+        var dialog = new TechnologyRewardDialog();
+        dialog.Open(feed, "2min", "recipe_2min", true, false, false, false);
+        Assert.Equal("Archipelago …", Assert.Single(dialog.Rows(feed)).Name);
+        Assert.True(dialog.NeedsRefresh(feed));
+        dialog.MarkRendered(feed);
+        Assert.False(dialog.NeedsRefresh(feed));
+        Assert.False(feed.Update(0));
+        result.SetResult(Results());
+        Assert.True(feed.Update(1));
+        var row = Assert.Single(dialog.Rows(feed));
+        Assert.Equal("Crème 30", row.Name);
+        Assert.Equal("René · Other Game\n" + Book, row.Description);
+        dialog.Clear();
+        dialog.Open(feed, "First slice", null!, true, false, false, false);
+        Assert.Equal("Crème 40", Assert.Single(dialog.Rows(feed)).Name);
+        Assert.False(feed.Update(2));
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void DisconnectOrNewBindingCannotShowPlacementsFromTheOldDialog()
+    {
+        var old = new TaskCompletionSource<IReadOnlyDictionary<long, RewardPlacement>>();
+        var feed = Feed(_ => old.Task);
+        var dialog = new TechnologyRewardDialog();
+        dialog.Open(feed, "First slice", null!, true, false, false, false);
+        feed.Update(0);
+        dialog.MarkRendered(feed);
+        Assert.True(dialog.NeedsRefresh(null!));
+        var unavailable = Assert.Single(dialog.Rows(null!));
+        Assert.Equal("Preview unavailable", unavailable.Description);
+        var newFeed = Feed(_ => Task.FromResult(Results("New slot")));
+        old.SetResult(Results("Old slot"));
+        Assert.True(feed.Update(1));
+        Assert.True(newFeed.Update(1));
+        Assert.Equal(unavailable, Assert.Single(dialog.Rows(newFeed)));
+        dialog.Clear();
+        Assert.False(dialog.IsTracked);
+        Assert.Empty(dialog.Rows(feed));
+        dialog.Open(newFeed, "First slice", null!, true, false, false, false);
+        Assert.Contains("New slot", Assert.Single(dialog.Rows(newFeed)).Description);
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
+    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)]
+    public void DisabledDLCsAndInactiveLocationsCannotCreateRewardDialogs(int mask)
+    {
+        var catalog = TechnologyCatalog.LoadDefault();
+        var dlcs = new[] { "STRANGER_SINS", "GAME_OF_CRONE", "BETTER_SAVE_SOUL" };
+        bool Enabled(string dlc) => dlc == "BASE_GAME" || Array.IndexOf(dlcs, dlc) is var index && index >= 0 && (mask & 1 << index) != 0;
+        var active = catalog.Definitions.Values.SelectMany(def => def.QuestReward != null ? new[] { def.QuestReward } : def.Locations)
+            .Distinct().Select((name, index) => (name, id: (long)index)).ToDictionary(pair => pair.name, pair => pair.id);
+        active.Remove(Book);
+        var feed = new TechnologyRewardPreviews(catalog, active, Enabled, _ => throw new InvalidOperationException(), _ => { });
+        foreach (var (technology, definition) in catalog.Definitions.Where(pair => pair.Value.RecipeItem != null || pair.Value.QuestReward != null))
+        {
+            var dialog = new TechnologyRewardDialog();
+            dialog.Open(feed, technology, definition.RecipeItem, true, false, false, false);
+            Assert.Equal(Enabled(definition.DLC) && technology != "2min", dialog.IsTracked);
+        }
+        Assert.False(feed.IsRewardDialog("2min", "recipe_2min", true, false, false, false));
+    }
+
+    [Fact]
+    public void PreviewLeavesBookCompletionAndQuestOKCheckTimingUnchanged()
+    {
+        var contract = ClientContractLoader.LoadDefault();
+        var catalog = TechnologyCatalog.LoadDefault();
+        var bound = SaveBoundLocationChecks.Bind(new List<string>(), ("seed", 0, 1), Active, newSave: true);
+        var sent = new List<long[]>();
+        bound.Connect(("seed", 0, 1), sent.Add);
+        var triggers = new LocationTriggerService(bound, new LocationTriggerRegistry(contract, Active.Keys, catalog));
+        var checks = new TechnologyGameChecks(triggers, catalog, contract.Items.Values, []);
+        var researched = new List<string>();
+        var effects = 0;
+        void Complete(string id) => checks.Complete(id, researched, () => effects++);
+        // The existing book-use hook runs before the dialog's native OK callback.
+        Assert.True(checks.TryUseRecipeBook("recipe_2min", "2min", () => Complete("2min")));
+        var feed = Feed();
+        var dialog = new TechnologyRewardDialog();
+        dialog.Open(feed, "2min", "recipe_2min", true, false, false, false);
+        feed.Update(0);
+        Assert.Single(dialog.Rows(feed));
+        Assert.Equal(1, effects);
+        Assert.Equal([30L], Assert.Single(sent));
+        Assert.True(checks.TryUnlock("2min", false, () => Complete("2min")));
+        Assert.Equal(1, effects);
+        dialog.Open(feed, "First slice", null!, true, false, false, false);
+        Assert.Single(dialog.Rows(feed));
+        Assert.Single(sent);
+        Assert.DoesNotContain("First slice", researched);
+        // The quest's native OK path, not its preview, still reports its check.
+        Assert.True(checks.TryUnlock("First slice", false, () => Complete("First slice")));
+        Assert.Equal(2, effects);
+        Assert.Equal([40L], sent.Last());
+        Assert.Single(dialog.Rows(feed));
+        Assert.Equal(2, sent.Count);
+    }
+}
