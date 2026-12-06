@@ -34,11 +34,13 @@ public sealed class APItemManagerReceiptTests
 
         Process(delivery, history, () => active, Name, Apply);
         Assert.Empty(grants);
+        Assert.Equal(0, delivery.Notifications.PendingCount);
 
         active = true;
         Process(delivery, history, () => active, Name, Apply);
         Assert.Equal("Item 1", Assert.Single(grants));
         Assert.Single(save.Data.Receipts);
+        Assert.Equal(1, delivery.Notifications.PendingCount);
 
         active = true;
         Process(delivery, history, () => active, Name, Apply);
@@ -60,9 +62,12 @@ public sealed class APItemManagerReceiptTests
         var delivery = CreateManager(save);
         Process(delivery, [Item(1), Item(1)], Ready, Name, Apply);
         Process(delivery, [Item(1), Item(1)], Ready, Name, Apply);
+        Assert.Equal(2, delivery.Notifications.PendingCount);
 
         var reloaded = SaveProgress.Bind(records.ToList(), Identity, newSave: false);
-        Process(CreateManager(reloaded), [Item(1), Item(1), Item(1)], Ready, Name, Apply);
+        var afterReload = CreateManager(reloaded);
+        Process(afterReload, [Item(1), Item(1), Item(1)], Ready, Name, Apply);
+        Assert.Equal(1, afterReload.Notifications.PendingCount);
         Assert.Equal(new[] { 0, 1, 2 }, stages);
         Assert.Equal(new[] { 0, 1, 2 }, reloaded.Data.Receipts.Select(receipt => receipt.Index));
     }
@@ -99,6 +104,7 @@ public sealed class APItemManagerReceiptTests
             return GrantResult.Retry;
         });
         Assert.Single(SaveProgress.Bind(records, Identity, newSave: false).Data.Receipts);
+        Assert.Equal(0, delivery.Notifications.PendingCount);
 
         Process(delivery, history, Ready, Name, (_, stage, _) =>
         {
@@ -119,6 +125,7 @@ public sealed class APItemManagerReceiptTests
         Assert.Throws<IOException>(() =>
             Process(delivery, history, Ready, Name, (_, _, _) => throw new IOException("Partly applied")));
         Assert.Empty(save.Data.Receipts);
+        Assert.Equal(0, delivery.Notifications.PendingCount);
         Assert.Throws<InvalidDataException>(() => Process(delivery, history, Ready, Name, UnexpectedGrant));
         var reloaded = SaveProgress.Bind(records.ToList(), Identity, newSave: false);
         Assert.Throws<InvalidDataException>(() =>
@@ -143,6 +150,7 @@ public sealed class APItemManagerReceiptTests
         Process(delivery, history, Ready, Name, Apply);
         Assert.Equal("Item 1", Assert.Single(grants));
         Assert.Empty(save.Data.Receipts);
+        Assert.Equal(0, delivery.Notifications.PendingCount);
         var during = SaveProgress.Bind(records.ToList(), Identity, newSave: false);
         Assert.Throws<InvalidDataException>(() =>
             Process(CreateManager(during), history, Ready, Name, UnexpectedGrant));
@@ -151,6 +159,7 @@ public sealed class APItemManagerReceiptTests
         Process(delivery, history, Ready, Name, Apply);
         Assert.Equal(new[] { "Item 1", "Item 1", "Item 2" }, grants);
         Assert.Equal(2, save.Data.Receipts.Count);
+        Assert.Equal(2, delivery.Notifications.PendingCount);
         Assert.Null(save.Data.InterruptedReceipt);
     }
 
@@ -170,6 +179,7 @@ public sealed class APItemManagerReceiptTests
         records.FailWrites = false;
 
         var reloaded = SaveProgress.Bind(records, Identity, newSave: false);
+        Assert.Equal(0, delivery.Notifications.PendingCount);
         Assert.Empty(reloaded.Data.PendingTraps);
         Assert.Empty(reloaded.Data.Receipts);
         Assert.Equal(0, reloaded.Data.InterruptedReceipt);
@@ -388,6 +398,25 @@ public sealed class APItemManagerReceiptTests
     }
 
     private static void UnexpectedError(string message) => throw new Xunit.Sdk.XunitException(message);
+
+    [Fact]
+    public void NotificationsAppearOnlyAfterTheirReceiptIsStoredAndDoNotAffectOtherSaves()
+    {
+        var records = new List<string>();
+        var progress = SaveProgress.Bind(records, Identity, newSave: true);
+        var manager = CreateManager(progress);
+        var other = CreateManager(SaveProgress.Bind(new List<string>(), ("Other", 0, 2), newSave: true));
+        Process(manager, [Item(1)], Ready, Name, (_, _, _) =>
+        {
+            Assert.Equal(0, manager.Notifications.PendingCount);
+            return GrantResult.Applied;
+        });
+        Assert.Single(SaveProgress.Bind(records, Identity, newSave: false).Data.Receipts);
+        manager.Notifications.Update(0, true);
+        Assert.Equal("You received:\nItem 1", Assert.Single(manager.Notifications.Visible).Text);
+        Assert.Empty(other.Notifications.Visible);
+        Assert.Equal(0, other.Notifications.PendingCount);
+    }
 
     private static APItemManager CreateManager(SaveProgress progress) =>
         new(progress, (name, stage) => new TestGrant(name, stage));
