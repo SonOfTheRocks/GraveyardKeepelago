@@ -19,13 +19,15 @@ public sealed class SlotContractTests
     private static SlotData Read(Dictionary<string, object>? fields) => new("Keeper", fields!, Mock.Of<ILogger>());
 
     [Fact]
-    public void MatchingLongVersionIsValidButDoesNotEnableGameplay()
+    public void MatchingLongVersionAllowsLoginAndReconnect()
     {
         var fields = Valid();
         fields[SlotData.DATA_VERSION_KEY] = (long)(int)fields[SlotData.DATA_VERSION_KEY];
         var slot = Read(fields);
         Assert.Null(slot.GetSlotDataRejection());
-        Assert.Contains("remains disabled", slot.GetConnectionRejection().Message);
+        Assert.Null(slot.GetDataVersionRejection());
+        Assert.Null(GKArchipelagoClient.GetConnectionRejection(slot));
+        Assert.Null(GKArchipelagoClient.GetConnectionRejection(slot, Read(Valid())));
     }
 
     [Fact]
@@ -56,7 +58,7 @@ public sealed class SlotContractTests
         Assert.Equal(sins, slot.DLCs.IsContentEnabled("STRANGER_SINS"));
         Assert.Equal(crone, slot.DLCs.IsContentEnabled("GAME_OF_CRONE"));
         Assert.Equal(souls, slot.DLCs.IsContentEnabled("BETTER_SAVE_SOUL"));
-        Assert.Contains("remains disabled", GKArchipelagoClient.GetConnectionRejection(slot).Message);
+        Assert.Null(GKArchipelagoClient.GetConnectionRejection(slot));
     }
 
     public static IEnumerable<object?[]> InvalidDLCValues()
@@ -129,9 +131,13 @@ public sealed class SlotContractTests
         var fields = Valid();
         var expected = (int)fields[SlotData.DATA_VERSION_KEY];
         fields[SlotData.DATA_VERSION_KEY] = (long)expected + offset;
-        var rejection = Read(fields).GetSlotDataRejection();
+        var slot = Read(fields);
+        var rejection = slot.GetSlotDataRejection();
         Assert.Contains($"data version {expected + offset}", rejection.Message);
         Assert.Contains($"embedded data version {expected}", rejection.Message);
+        Assert.NotNull(slot.GetDataVersionRejection());
+        Assert.NotNull(GKArchipelagoClient.GetConnectionRejection(slot));
+        Assert.NotNull(GKArchipelagoClient.GetConnectionRejection(slot, Read(Valid())));
     }
 
     [Theory]
@@ -156,13 +162,13 @@ public sealed class SlotContractTests
         var slot = Read(fields);
         Assert.Equal("99.12.3-preview+build", slot.MultiworldVersion);
         Assert.Null(slot.GetSlotDataRejection());
-        Assert.Contains("remains disabled", GKArchipelagoClient.GetConnectionRejection(slot, previous).Message);
+        Assert.Null(GKArchipelagoClient.GetConnectionRejection(slot, previous));
         fields[SlotData.DATA_VERSION_KEY] = (int)fields[SlotData.DATA_VERSION_KEY] + 1;
         Assert.Contains("does not match", Read(fields).GetSlotDataRejection().Message);
     }
 
     [Fact]
-    public void NullSlotDataOrAnEmptyDictionaryCannotBypassTheGate()
+    public void NullSlotDataOrAnEmptyDictionaryCannotBypassTheContract()
     {
         Assert.NotNull(GKArchipelagoClient.GetConnectionRejection(null!));
         Assert.NotNull(Read(null).GetSlotDataRejection());
@@ -178,7 +184,7 @@ public sealed class SlotContractTests
         Assert.True(slot.HasDataVersion);
         Assert.Null(slot.GetSlotDataRejection());
         Assert.False(slot.DLCs.IsContentEnabled("STRANGER_SINS"));
-        Assert.NotNull(slot.GetConnectionRejection());
+        Assert.Null(slot.GetConnectionRejection());
     }
 
     [Theory]
@@ -207,7 +213,7 @@ public sealed class SlotContractTests
         fields[SlotData.DLC_STRANGER_SINS_KEY] = false;
         fields[SlotData.DLC_GAME_OF_CRONE_KEY] = 0L;
         fields["graveyard_goal_rating"] = "unused for Portal";
-        Assert.Contains("remains disabled", Read(fields).GetConnectionRejection(previous).Message);
+        Assert.Null(Read(fields).GetConnectionRejection(previous));
     }
 
     [Theory]
@@ -221,5 +227,29 @@ public sealed class SlotContractTests
         fields["goal"] = 1;
         fields["graveyard_goal_rating"] = value!;
         Assert.Contains("graveyard_goal_rating", Read(fields).GetConnectionRejection().Message);
+    }
+
+    public static IEnumerable<object[]> ValidGoalAndDLCCases()
+    {
+        foreach (var dlcs in DLCCombinations())
+            foreach (var (goal, rating) in new[] { (0, 0), (1, 0), (1, 500), (1, 2484) })
+                yield return new[] { dlcs[0], dlcs[1], dlcs[2], goal, rating };
+    }
+
+    [Theory]
+    [MemberData(nameof(ValidGoalAndDLCCases))]
+    public void ValidGoalsAndDLCSettingsAllowInitialLoginAndUnchangedReconnect(
+        bool sins, bool crone, bool souls, int goal, int rating)
+    {
+        var fields = Valid();
+        fields[SlotData.DLC_STRANGER_SINS_KEY] = sins;
+        fields[SlotData.DLC_GAME_OF_CRONE_KEY] = crone ? 1L : 0L;
+        fields[SlotData.DLC_BETTER_SAVE_SOUL_KEY] = souls ? 1 : 0;
+        fields["goal"] = goal;
+        fields["graveyard_goal_rating"] = rating;
+        var slot = Read(fields);
+        Assert.Null(GKArchipelagoClient.GetConnectionRejection(slot));
+        Assert.Null(GKArchipelagoClient.GetConnectionRejection(Read(new(fields)), slot));
+        Assert.Equal(ClientContractLoader.LoadDefault().DataVersion, slot.DataVersion);
     }
 }
