@@ -49,11 +49,19 @@ public class SharedDataTests
 
     [Theory]
     [InlineData(-1)]
-    [InlineData(0)]
     [InlineData(1)]
-    public void DeclaredVersionIsRejectedRegardlessOfTheEmbeddedVersion(int versionOffset)
+    public void DeclaredVersionIsRejectedWhenItDiffersFromTheEmbeddedVersion(int versionOffset)
     {
         AssertRejectedVersion(ClientContractLoader.LoadDefault().DataVersion + versionOffset);
+    }
+
+    [Fact]
+    public void MatchingEmbeddedVersionPassesVersionValidationButStillRequiresTheFullSlotContract()
+    {
+        var slot = new SlotData("Keeper", new()
+            { [SlotData.DATA_VERSION_KEY] = ClientContractLoader.LoadDefault().DataVersion }, Mock.Of<ILogger>());
+        Assert.Null(slot.GetDataVersionRejection());
+        Assert.NotNull(GKArchipelagoClient.GetConnectionRejection(slot));
     }
 
     [Theory]
@@ -71,8 +79,7 @@ public class SharedDataTests
         var rejection = Assert.IsType<FailedConnectionResult>(slot.GetDataVersionRejection());
         Assert.False(rejection.Success);
         if (version is int integer && integer >= 1)
-            Assert.Contains(integer == ClientContractLoader.LoadDefault().DataVersion
-                ? "remains disabled" : "does not match", rejection.Message);
+            Assert.Contains("does not match", rejection.Message);
         else
             Assert.Contains(SlotData.DATA_VERSION_KEY, rejection.Message);
     }

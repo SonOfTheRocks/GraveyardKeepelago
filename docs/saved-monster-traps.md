@@ -3,9 +3,8 @@
 The versioned item receiver accepts `Bats Trap` (`bats`) and `Green Slime Trap`
 (`green_slimes`) into `SaveProgress.Data.PendingTraps` alongside the confirmed
 receipt. `PendingTrapRunner` consumes this same ordered list; it has no second
-in-memory queue. Existing item names, IDs, shared v9 data and receipt format are
-unchanged. Slots without a data version are rejected; versioned login remains
-blocked until the remaining runtime support and in-game validation are complete.
+in-memory queue. Connections require matching shared data, valid slot settings
+and the configured native DLCs. Slots without a data version are rejected.
 
 `Plugin.Update` runs pending traps on Unity's game thread, after received items.
 Execution requires the currently bound save and matching connected seed/team/slot.
@@ -54,31 +53,5 @@ storage failure, preparation retry, exact monster mappings and uncertain/partial
 spawn failures. Position tests cover distance, blocked directions, uniqueness
 and insufficient room. These tests do not execute native Unity objects.
 
-Before enabling versioned logins, manually verify both monster types, collision
-placement, menus/dialogue/cinematics/sleep, death, slot/save switching,
-reload/reconnect with pending entries, and native persistence/death/drops of
-surviving monsters. Verify a save taken after activation does not replay the
-trap, while loading an earlier snapshot restores its earlier state. Native
-spawn faults and any reentrant saving during a native call also require an
-in-game check. This change has not been deployed into the game installation.
-
-## Local verification, 2026-11-24
-
-Commands ran from the client repository, with `DOTNET_CLI_HOME` set to its
-existing `.dotnet-home` directory. Build copies were redirected into `out`.
-
-```powershell
-dotnet test GraveyardKeepelago.sln --no-restore -p:PluginsPath=C:/Users/Kai/RiderProjects/GraveyardKeepelago/out/saved-monster-traps/ --verbosity quiet
-dotnet build GraveyardKeepelago.sln -c Release --no-restore -p:PluginsPath=C:/Users/Kai/RiderProjects/GraveyardKeepelago/out/saved-monster-traps/release/ --verbosity quiet
-dotnet test GraveyardKeepelago.sln -c Release --no-build --no-restore -p:PluginsPath=C:/Users/Kai/RiderProjects/GraveyardKeepelago/out/saved-monster-traps/release/ --verbosity quiet
-```
-
-- Debug suite: 185 passed, 2 failed, 0 skipped (187 total). Both failures are
-  existing `GKPerk.Apply` Debug assertions about hidden work IDs, exercised by
-  `ProcessItem_Perk_RoutesCorrectly` for Axeman and Master gatherer. They also
-  fail in isolation. The affected code and fixtures match `origin/main` and were
-  not changed. All 17 added trap tests pass in Debug.
-- Release build: success, 0 errors, 79 existing compiler/analyzer warnings.
-- Release suite: 187 passed, 0 failed, 0 skipped. Debug assertions are omitted
-  by the existing Release configuration; this does not resolve the old failures.
-- `git diff --cached --check`: clean. No deployment, push or PR creation.
+Native spawning, collision placement, menus/cinematics and native persistence,
+death and drops are not exercised by these unit tests.

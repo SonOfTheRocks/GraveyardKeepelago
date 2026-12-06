@@ -24,17 +24,18 @@ from client logs. Server and slot start empty.
 
 The pause menu's **Connection** entry offers **Reconnect** after connection loss.
 Server and slot remain fixed while an AP save is active. Return to the title screen
-to disconnect or change them. The versioned-login gate is still closed, so matching
-slots currently report a connection failure as well.
+to disconnect or change them. Connections require the same shared-data version as
+the client and valid slot settings. Start a new game for a new AP slot; existing
+AP saves must match the connected seed, team and slot.
 
 ## Building from source
 
 Run `git submodule update --init` before building. The client embeds the shared data in its DLL.
-The embedded data version is declared in the shared manifest. Use matching APWorld and client data; versioned gameplay is currently disabled.
+The embedded data version is declared in the shared manifest. Use matching APWorld and client data; compatible slots can connect after contract and native DLC validation.
 Saved monster traps execute on the game thread. See [saved monster trap behavior](docs/saved-monster-traps.md).
 Portal and Graveyard goal completion use native save state and safe save binding. A zero Graveyard target requires actual quality at least zero. See [goal completion](docs/goal-completion.md).
 The six world reward checks use ground-collection and chest-transfer hooks with persistent protection for received AP items. See [world reward checks](docs/world-reward-checks.md).
-Connections require explicit valid goal, DLC and version fields; missing data versions have no legacy fallback. Matching data still does not enable versioned gameplay. See [slot data contract](docs/development.md#slot-data-contract).
+Connections require explicit valid goal, DLC and version fields; missing data versions have no legacy fallback. See [slot data contract](docs/development.md#slot-data-contract).
 
 ## Features
 

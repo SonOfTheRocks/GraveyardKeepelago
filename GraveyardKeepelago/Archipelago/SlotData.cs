@@ -82,7 +82,7 @@ namespace GraveyardKeepelago.Archipelago
             DLCs = new DLCManager(logger, enabled);
         }
 
-        // Pure structural/contract validation, usable without enabling versioned gameplay.
+        // Validate the serialized runtime contract without calling native APIs.
         internal FailedConnectionResult GetSlotDataRejection()
             => Rejection(_versionError ?? _metadataError ?? _dlcError ?? GoalValidationError);
 
@@ -96,13 +96,7 @@ namespace GraveyardKeepelago.Archipelago
         }
 
         public FailedConnectionResult GetDataVersionRejection()
-        {
-            if (_versionError != null) return new FailedConnectionResult(_versionError);
-            // Matching embedded data does not yet enable the complete gameplay contract.
-            return new FailedConnectionResult(
-                $"This client cannot play slots with Graveyard Keeper data version {DataVersion}: " +
-                "versioned gameplay remains disabled pending the remaining runtime audit and in-game validation.");
-        }
+            => Rejection(_versionError);
 
         internal FailedConnectionResult GetGoalRejection() => Rejection(GoalValidationError);
 

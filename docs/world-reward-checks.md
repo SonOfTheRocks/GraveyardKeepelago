@@ -45,9 +45,6 @@ Tests cover all six active and inactive mappings, exact names, ordinary items,
 received-item bypass, item-application scope, inventory ownership (including
 nested bags), native parameter/copy preservation, native exact-copy removal,
 persistence failures, repeat checks and offline reload/identity rejection.
-Tests inspect native parameter storage but do not claim a Unity save-file
-roundtrip. In-game checks remain for all six finds, chest take-all/bag transfers,
-full inventory, AP-item storage/retrieval across a save/load, and pickup hint/object
-cleanup. No deployment was performed. Versioned login remains blocked pending
-DLC/contract validation and the remaining game checks. Shared v9 data, IDs and
-slot fields are unchanged; no APWorld change is required for this step.
+Tests inspect native parameter storage but do not execute the full Unity save-file
+roundtrip, inventory UI or pickup hint/object cleanup. Connections require matching
+shared data, valid slot settings and the configured native DLCs.
