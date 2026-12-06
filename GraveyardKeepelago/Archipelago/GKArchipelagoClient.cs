@@ -38,6 +38,8 @@ namespace GraveyardKeepelago.Archipelago
         private SaveBoundLocationChecks _saveChecks;
         private LocationTriggerService _locationTriggers;
         private TechnologyGameChecks _technologyChecks;
+        private TechnologyRewardPreviews _technologyPreviews;
+        private ItemPacketReceiver _previewReceiver;
         private int _reconnectResult;
         private readonly object _itemReceiverLock = new();
         private volatile ItemPacketReceiver _itemPackets;
@@ -155,6 +157,21 @@ namespace GraveyardKeepelago.Archipelago
         internal TechnologyGameChecks GetTechnologyChecks(GameSave save)
             => IsCurrentCheckSave(save) ? _technologyChecks : null;
 
+        internal TechnologyRewardPreviews GetTechnologyPreviews(GameSave save)
+        {
+            var receiver = _itemPackets;
+            if (!IsCurrentCheckSave(save) || _receivedItems == null || !IsCurrentItemSave(receiver, _receivedItems)) return null;
+            if (!ReferenceEquals(_previewReceiver, receiver))
+            {
+                var helper = receiver.Session.Locations;
+                var active = helper.AllLocations.ToDictionary(id => helper.GetLocationNameFromId(id, GameName), id => id);
+                _technologyPreviews = new TechnologyRewardPreviews(TechnologyCatalog.LoadDefault(), active,
+                    receiver.Slot.DLCs.IsContentEnabled, ids => ServerRewardPreviewSource.Read(helper, ids), Logger.LogWarning);
+                _previewReceiver = receiver;
+            }
+            return _technologyPreviews;
+        }
+
         private bool IsCurrentCheckSave(GameSave save)
             => save != null && ReferenceEquals(_checkSave, save) && ReferenceEquals(MainGame.me?.save, save);
 
@@ -227,6 +244,8 @@ namespace GraveyardKeepelago.Archipelago
             QuestFlowChecks.Clear();
             _locationTriggers = null;
             _technologyChecks = null;
+            _technologyPreviews = null;
+            _previewReceiver = null;
             _saveChecks?.Disconnect();
             _saveChecks = null;
             _checkSave = null;

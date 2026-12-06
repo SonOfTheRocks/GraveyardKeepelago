@@ -30,6 +30,28 @@ contain both managed game assemblies used by the project.
 Build and test write to the projects' output directories. Set `PluginsPath`
 explicitly to copy the loose development files to a separate directory.
 
+## Technology tree reward previews
+
+The tree uses the shared technology catalog and only the validated slot's active
+locations from enabled DLCs. Quest technologies use their catalogued quest reward;
+recipe-book technologies use their one authored location. Other technologies show
+their active research locations. Native hidden-technology visibility is preserved.
+The existing AP icon and native mouse/gamepad tooltips show item, recipient, game
+and location, with a placeholder until placement data is available.
+
+Only `TechTreeGUIItem.Draw` scopes replacement of `GetVisibleUnlocksList`. Preview
+objects never enter technology definitions or saves. Dialog lists, purchases and
+unlock/check hooks are unchanged. The network adapter explicitly calls
+`ScoutLocationsAsync(HintCreationPolicy.None, ids)` and has no check-writing path.
+Requests are batched and cached per validated session and save binding. Missing,
+faulted or incomplete responses retry after five seconds; requests time out after
+twenty seconds. Timed-out or replaced-session tasks cannot publish into a newer
+feed. Session changes refresh the visible tree and clear its cached tooltip text.
+
+Tests cover all eight DLC settings, active filtering, scoped list selection,
+timeouts/retries, stale results and a strict no-hint/no-check network mock. Native
+Harmony installation and mouse/gamepad rendering are not executed in these tests.
+
 ## Embedded AP icon
 
 The client embeds the human-authored 32×32 Archipelago icon with
