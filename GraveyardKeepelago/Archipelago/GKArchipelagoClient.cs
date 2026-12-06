@@ -231,6 +231,7 @@ namespace GraveyardKeepelago.Archipelago
             _saveChecks = null;
             _checkSave = null;
             _receivedItems?.StopActiveGrant();
+            _receivedItems?.Notifications.Clear();
             _receivedItems = null;
             _grantContext = null;
             PendingTraps = null;

@@ -28,6 +28,10 @@ to disconnect or change them. Connections require the same shared-data version a
 the client and valid slot settings. Start a new game for a new AP slot; existing
 AP saves must match the connected seed, team and slot.
 
+Newly confirmed AP items appear briefly at the bottom right during gameplay.
+Messages wait while menus, dialogue or cinematics are open. Loading or reconnecting
+does not repeat items already confirmed in the save.
+
 ## Building from source
 
 Run `git submodule update --init` before building. The client embeds the shared data in its DLL.

@@ -30,6 +30,23 @@ contain both managed game assemblies used by the project.
 Build and test write to the projects' output directories. Set `PluginsPath`
 explicitly to copy the loose development files to a separate directory.
 
+## Received-item HUD
+
+Each versioned item receiver owns its notification queue. A name is queued only
+after the receipt and any pending trap have been stored successfully. Replayed
+receipts, pending grants, retries and failed writes do not enqueue messages.
+The HUD uses cloned native NGUI bitmap labels with literal text and no input.
+It shows at most four messages; up to 128 pending messages are retained, with
+older pending messages discarded if a larger batch arrives. The persistent item
+receipt history is unaffected by this presentation limit.
+
+Visibility requires the current validated connection and bound save. Invalid
+binding or connection loss clears the feed; menus, dialogue, cinematics and other
+gameplay interruptions hide it and pause its timers. Save teardown clears the
+queue and disposes the HUD. A HUD error disables presentation for that save
+without interrupting item delivery. Tests cover confirmation ordering, replay,
+reload, failures, queue bounds and timing; they do not execute native rendering.
+
 ## Save startup validation
 
 `SaveStartupGuard` and `SaveSlotEligibility` provide startup validation without

@@ -10,6 +10,7 @@ using GraveyardKeepelago.GameModifications;
 using GraveyardKeepelago.GameModifications.Patches;
 using GraveyardKeepelago.GameModifications.UI;
 using GraveyardKeepelago.Items;
+using GraveyardKeepelago.Items.Notifications;
 using GraveyardKeepelago.Items.Traps;
 using GraveyardKeepelago.Locations;
 using GraveyardKeepelago.Locations.Patches;
@@ -49,6 +50,8 @@ namespace GraveyardKeepelago
         private ConfigEntry<int> _serverPort;
         private bool _gameLogicPatched;
         private bool _hasStartedThisSave;
+        private ItemNotificationHud _itemNotificationHud;
+        private bool _itemNotificationHudFailed;
         
         private ArchipelagoConnectionInfo APConnectionInfo { get; set; }
         
@@ -139,6 +142,7 @@ namespace GraveyardKeepelago
             if (IsInGame && MainGame.game_started) _hasStartedThisSave = true;
             _connectionWindow?.Update();
             _archipelago?.UpdateSaveChecks();
+            UpdateItemNotifications();
             if (!IsInGame) return;
             if (IsGameReadyForGoals())
                 _archipelago?.UpdateGoalCompletion(Time.unscaledTime);
@@ -156,6 +160,36 @@ namespace GraveyardKeepelago
                 ReferenceEquals(runner, _archipelago.PendingTraps) &&
                 _archipelago.IsCurrentItemSave(receiver, manager) &&
                 !manager.HasPendingGrant && IsGameReadyForTraps());
+        }
+
+        private void UpdateItemNotifications()
+        {
+            var manager = _archipelago?.ReceivedItems;
+            if (!IsInGame || manager == null || !_archipelago.IsCurrentItemSave(_archipelago.ItemPackets, manager))
+            {
+                manager?.Notifications.Clear();
+                _itemNotificationHud?.Hide();
+                return;
+            }
+            var canShow = IsGameReadyForTraps() && GUIElements.me.hud != null &&
+                GUIElements.me.hud.gameObject.activeInHierarchy;
+            if (!canShow || _itemNotificationHudFailed) { _itemNotificationHud?.Hide(); return; }
+            try
+            {
+                if (_itemNotificationHud?.IsCurrent != true)
+                {
+                    _itemNotificationHud?.Dispose();
+                    _itemNotificationHud = new ItemNotificationHud();
+                }
+                manager.Notifications.Update(Time.unscaledDeltaTime, true);
+                _itemNotificationHud.Draw(manager.Notifications.Visible);
+            }
+            catch (Exception)
+            {
+                _itemNotificationHudFailed = true;
+                _itemNotificationHud?.Hide();
+                _logger.LogWarning("AP receipt HUD unavailable for this save. Item delivery continues normally.");
+            }
         }
 
         private static bool IsGameReadyForGoals()
@@ -415,6 +449,9 @@ namespace GraveyardKeepelago
 
         internal void ClearSaveChecks()
         {
+            _itemNotificationHud?.Dispose();
+            _itemNotificationHud = null;
+            _itemNotificationHudFailed = false;
             _manualConnection.LeaveSave();
             _hasStartedThisSave = false;
             _archipelago?.ClearSaveChecks();

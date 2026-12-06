@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Archipelago.MultiClient.Net.Models;
 using GraveyardKeepelago.Items.Grants;
+using GraveyardKeepelago.Items.Notifications;
 using GraveyardKeepelago.Progression;
 
 namespace GraveyardKeepelago.Items.Receiving;
@@ -29,6 +30,7 @@ internal sealed class APItemManager
     }
 
     public bool HasPendingGrant => _pendingReceipt != null;
+    internal ItemNotificationQueue Notifications { get; } = new();
 
     public APItemManager(SaveProgress progress, Func<string, int, IItemGrant> createGrant)
     {
@@ -196,6 +198,7 @@ internal sealed class APItemManager
                 throw;
             }
             _counts[name] = previousReceipts + 1;
+            Notifications.Enqueue(receipt.Name);
         }
 
         return ProcessingResult.Finished;
