@@ -192,6 +192,17 @@ namespace GraveyardKeepelago.Archipelago
             if (_receivedItems != null && IsCurrentItemSave(receiver, _receivedItems)) Journal.Append(receiver.Journal.Drain());
         }
 
+        internal JournalComposer CreateJournalComposer()
+        {
+            var receiver = _itemPackets;
+            var manager = _receivedItems;
+            var save = _checkSave;
+            var key = Journal.Key;
+            var session = receiver?.Session;
+            return new JournalComposer(() => key != null && Journal.Key == key && manager != null &&
+                IsCurrentCheckSave(save) && IsCurrentItemSave(receiver, manager), text => session.Say(text));
+        }
+
         internal void BindSaveChecks(GameSave save, bool newSave)
         {
             if (save == null || ReferenceEquals(_checkSave, save) || !IsConnected ||

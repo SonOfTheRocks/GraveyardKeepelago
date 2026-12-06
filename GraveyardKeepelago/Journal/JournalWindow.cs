@@ -17,11 +17,25 @@ internal sealed class JournalWindow : IDisposable
     private string _key, _header;
     private bool _open, _encoding;
     private UILabel.Overflow _overflow;
-    internal JournalWindow(JournalHistory history, Action<string> warning) { _history = history; _warning = warning; }
+    private readonly Func<JournalComposer> _createComposer;
+    private JournalComposer _composer;
+    private NativeModalForm _form;
+    private NativeTextInput _input;
+    private NativeActionButton _send;
+    internal JournalWindow(JournalHistory history, Action<string> warning, Func<JournalComposer> createComposer)
+    { _history = history; _warning = warning; _createComposer = createComposer; }
     internal void Update()
     {
-        if (_open && (_dialog == null || !_dialog.is_shown || _dialog.label_3.text != _header)) Restore();
+        if (_open && (_dialog == null || !_dialog.is_shown || _dialog.label_3.text != _header)) { Restore(); DiscardDraft(); }
         if (_open && _history.Key != _key) Close();
+        if (_open && _composer != null)
+        {
+            _composer.Draft = _input.Value; _composer.Refresh();
+            _input.Value = _composer.Draft;
+            _input.SetEditable(_composer.CanEdit);
+            _send.SetEnabled(_composer.CanSend);
+            _form.Reposition(); RenderText();
+        }
         var menu = GUIElements.me?.ingame_menu;
         if (_history.Key == null) { _entry?.Dispose(); _entry = null; _menu = null; return; }
         if (menu == null || GUIElements.gui_is_initializing || _menu == menu) return;
@@ -34,6 +48,7 @@ internal sealed class JournalWindow : IDisposable
     {
         if (_history.Key == null) return;
         _key = _history.Key; _pages = JournalPages.Create(_history.Entries); _page = 0;
+        _composer = _createComposer();
         Show();
     }
     private void Show()
@@ -43,30 +58,77 @@ internal sealed class JournalWindow : IDisposable
         try
         {
             _dialog = dialog; _encoding = dialog.label_1.supportEncoding; _overflow = dialog.label_1.overflowMethod;
+            if (_form == null)
+            {
+                _form = new NativeModalForm(dialog);
+                _input = _form.AddTextInput("Message");
+                _input.Input.characterLimit = JournalComposer.Limit;
+                var composer = _composer;
+                _send = _form.AddActionButton("Send", () => Send(composer));
+            }
+            _composer.Refresh();
+            _input.Value = _composer.Draft;
+            _input.SetEditable(_composer.CanEdit);
+            _form.Prepare();
             var menu = GUIElements.me.ingame_menu;
             if (menu != null && menu.is_shown_and_top)
                 _background = new ModalBackgroundLease(() => menu.gameObject.SetActive(false),
                     () => { if (menu != null && menu.is_shown) menu.gameObject.SetActive(true); });
             _open = true;
             _header = $"Archipelago journal · {_page + 1}/{_pages.Length}";
-            dialog.Open(" ", "Next page", Next, "Close", null, Restore,
+            dialog.Open(" ", "Next page", Next, "Close", DiscardDraft, Restore,
                 text2: "Newest first. Next page cycles through the history.", text3: _header);
             // Bypass localization and rich-text processing for all network text.
             dialog.label_1.supportEncoding = false;
             dialog.label_1.overflowMethod = UILabel.Overflow.ResizeHeight;
-            dialog.label_1.text = _pages[_page];
+            RenderText();
             dialog.GetComponentInChildren<DialogButtonsGUI>(true).SetEnabled(_pages.Length > 1, true);
             dialog.table.Reposition(); dialog.UpdateAllAnchors();
+            _send.SetEnabled(_composer.CanSend); _form.Show();
         }
         catch (Exception) { Close(); _warning("AP journal window unavailable."); }
     }
-    private void Next() { _page = (_page + 1) % _pages.Length; Show(); }
+    private void Next()
+    {
+        _page = (_page + 1) % _pages.Length;
+        Show();
+    }
+    private void Send(JournalComposer expected)
+    {
+        if (!_open || !ReferenceEquals(_composer, expected) || _input == null) return;
+        _composer.Draft = _input.Value;
+        _composer.Send(); _input.Value = _composer.Draft;
+        _send.SetEnabled(_composer.CanSend); RenderText();
+    }
+    private void RenderText()
+    {
+        var text = new string('\n', _form.ReservedLineCount) + _composer.Status + "\n\n" + _pages[_page];
+        if (_dialog.label_1.text == text) return;
+        _dialog.label_1.text = text;
+        _dialog.table.Reposition(); _dialog.UpdateAllAnchors();
+    }
     private void Restore()
     {
+        if (_open && _composer != null)
+        {
+            _composer.Draft = _input.Value;
+            _form?.Hide();
+            // Native dialog buttons call on_hide before their action callback.
+            // Next preserves this draft; Close discards it after on_hide has run.
+        }
         if (_open && _dialog != null)
         { _dialog.label_1.supportEncoding = _encoding; _dialog.label_1.overflowMethod = _overflow; }
         _open = false; _background?.Dispose(); _background = null;
     }
-    internal void Close() { if (_open && _dialog != null && _dialog.is_shown && _dialog.label_3.text == _header) _dialog.Hide(); Restore(); }
+    internal void Close()
+    {
+        if (_open && _dialog != null && _dialog.is_shown && _dialog.label_3.text == _header) _dialog.Hide();
+        Restore(); DiscardDraft();
+    }
+    private void DiscardDraft()
+    {
+        _composer?.Close(); _composer = null;
+        _form?.Dispose(); _form = null; _input = null; _send = null;
+    }
     public void Dispose() { Close(); _entry?.Dispose(); _entry = null; }
 }

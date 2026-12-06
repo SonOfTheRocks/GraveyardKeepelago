@@ -11,10 +11,9 @@ internal static class NativeFormKeyboardFocusPatch
 {
     private static bool Prefix(DialogButtonsGUI __instance)
     {
-        var input = UIInput.selection;
-        if (input == null)
-            return true;
-        var form = input.GetComponentInParent<NativeFormMarker>();
-        return form == null || __instance.GetComponentInParent<DialogGUI>() != GUIElements.me?.dialog;
+        var selected = UIInput.selection?.gameObject ?? UICamera.selectedObject;
+        var form = selected?.GetComponentInParent<NativeFormMarker>();
+        return !ShouldBlock(form != null, __instance.GetComponentInParent<DialogGUI>() == GUIElements.me?.dialog);
     }
+    internal static bool ShouldBlock(bool selectedNativeForm, bool currentDialog) => selectedNativeForm && currentDialog;
 }
