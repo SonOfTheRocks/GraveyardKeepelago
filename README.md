@@ -34,7 +34,9 @@ does not repeat items already confirmed in the save.
 
 The technology tree shows AP reward items and their recipients in native tooltips.
 Previews read placements without creating hints or checking locations. They require
-the matching connected AP save; book and quest reward dialogs keep their current display.
+the matching connected AP save. Recipe-book and quest technology reward dialogs
+show the same placements in their native reward rows. Their OK actions and book
+consumption retain the existing behavior.
 
 ## Building from source
 

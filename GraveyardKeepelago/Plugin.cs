@@ -63,6 +63,17 @@ namespace GraveyardKeepelago
         internal LocationTriggerService GetLocationTriggers(GameSave save) => _archipelago?.GetLocationTriggers(save);
         internal TechnologyGameChecks GetTechnologyChecks(GameSave save) => _archipelago?.GetTechnologyChecks(save);
         internal TechnologyRewardPreviews GetTechnologyPreviews(GameSave save) => _archipelago?.GetTechnologyPreviews(save);
+        internal TechnologyRewardDialog RewardDialog { get; } = new();
+
+        internal void RefreshRewardDialog(TechUnlockDialogGUI dialog, TechnologyRewardPreviews feed)
+        {
+            try { TechnologyRewardDialogView.Draw(dialog, RewardDialog, feed); }
+            catch (Exception)
+            {
+                RewardDialog.Clear();
+                _logger.LogWarning("AP reward dialog preview unavailable; native dialog actions are unchanged.");
+            }
+        }
         
         private void Awake()
         {
@@ -105,6 +116,8 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyTreeVisibleRewardsPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyTreeRewardDataPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyTreeRewardTooltipPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyRewardDialogPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyRewardItemListPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(FinishedCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(UnlockCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(CollectWorldItemCheckPatch)).Patch();
@@ -201,23 +214,31 @@ namespace GraveyardKeepelago
 
         private void UpdateTechnologyPreviews()
         {
-            if (!IsInGame || GUIElements.me?.tech_tree?.is_shown != true) return;
+            var gui = GUIElements.me;
+            var showTree = gui?.tech_tree?.is_shown == true;
+            var showDialog = gui?.tech_dialog?.is_shown == true && RewardDialog.IsTracked;
+            if (!showDialog) RewardDialog.Clear();
+            if (!IsInGame || !showTree && !showDialog) return;
             try
             {
                 var feed = GetTechnologyPreviews(MainGame.me?.save);
-                var refresh = !ReferenceEquals(_treePreviewFeed, feed);
+                var refresh = !ReferenceEquals(_treePreviewFeed, feed) || showDialog && RewardDialog.NeedsRefresh(feed);
                 _treePreviewFeed = feed;
                 if (feed?.Update(Time.unscaledTime) == true) refresh = true;
                 if (!refresh) return;
-                foreach (var item in GUIElements.me.tech_tree.GetComponentsInChildren<TechTreeGUIItem>(true))
+                if (showTree)
                 {
-                    if (item.tech == null) continue;
-                    item.GetComponent<Tooltip>()?.ClearData();
-                    item.Draw(item.tech);
+                    foreach (var item in gui.tech_tree.GetComponentsInChildren<TechTreeGUIItem>(true))
+                    {
+                        if (item.tech == null) continue;
+                        item.GetComponent<Tooltip>()?.ClearData();
+                        item.Draw(item.tech);
+                    }
+                    TooltipsManager.Redraw();
                 }
-                TooltipsManager.Redraw();
+                if (showDialog) RefreshRewardDialog(gui.tech_dialog, feed);
             }
-            catch (Exception) { _logger.LogWarning("AP technology tree preview could not be refreshed."); }
+            catch (Exception) { _logger.LogWarning("AP technology reward preview could not be refreshed."); }
         }
 
         private static bool IsGameReadyForGoals()
@@ -478,6 +499,7 @@ namespace GraveyardKeepelago
         internal void ClearSaveChecks()
         {
             _treePreviewFeed = null;
+            RewardDialog.Clear();
             _itemNotificationHud?.Dispose();
             _itemNotificationHud = null;
             _itemNotificationHudFailed = false;

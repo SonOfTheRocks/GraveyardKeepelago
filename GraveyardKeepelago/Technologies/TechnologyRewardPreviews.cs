@@ -16,6 +16,7 @@ internal sealed class RewardPlacement
 internal sealed class TechnologyRewardPreviews
 {
     private readonly Dictionary<string, string[]> _technologies;
+    private readonly TechnologyCatalog _catalog;
     private readonly IReadOnlyDictionary<string, long> _locations;
     private readonly Func<long[], Task<IReadOnlyDictionary<long, RewardPlacement>>> _fetch;
     private readonly Action<string> _warning;
@@ -28,6 +29,7 @@ internal sealed class TechnologyRewardPreviews
         Action<string> warning)
     {
         _locations = active;
+        _catalog = catalog;
         _fetch = fetch;
         _warning = warning;
         _technologies = catalog.Definitions.Where(pair => enabledDLC(pair.Value.DLC)).ToDictionary(pair => pair.Key,
@@ -40,6 +42,11 @@ internal sealed class TechnologyRewardPreviews
 
     internal RewardPlacement Get(string location) => _placements != null && _locations.TryGetValue(location, out var id) &&
         _placements.TryGetValue(id, out var placement) ? placement : null;
+
+    internal bool IsRewardDialog(string technology, string usedBook, bool forced, bool reveal, bool pseudotech, bool sharedGrant)
+        => forced && !reveal && !pseudotech && !sharedGrant && Locations(technology).Length > 0 &&
+           _catalog.Definitions.TryGetValue(technology, out var definition) &&
+           (definition.QuestReward != null || definition.RecipeItem != null && definition.RecipeItem == usedBook);
 
     internal bool Update(float now)
     {

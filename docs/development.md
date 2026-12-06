@@ -40,8 +40,8 @@ The existing AP icon and native mouse/gamepad tooltips show item, recipient, gam
 and location, with a placeholder until placement data is available.
 
 Only `TechTreeGUIItem.Draw` scopes replacement of `GetVisibleUnlocksList`. Preview
-objects never enter technology definitions or saves. Dialog lists, purchases and
-unlock/check hooks are unchanged. The network adapter explicitly calls
+objects never enter technology definitions or saves. Purchases and unlock/check
+hooks are unchanged. The network adapter explicitly calls
 `ScoutLocationsAsync(HintCreationPolicy.None, ids)` and has no check-writing path.
 Requests are batched and cached per validated session and save binding. Missing,
 faulted or incomplete responses retry after five seconds; requests time out after
@@ -51,6 +51,28 @@ feed. Session changes refresh the visible tree and clear its cached tooltip text
 Tests cover all eight DLC settings, active filtering, scoped list selection,
 timeouts/retries, stale results and a strict no-hint/no-check network mock. Native
 Harmony installation and mouse/gamepad rendering are not executed in these tests.
+
+## Book and quest technology reward dialogs
+
+Forced technology-unlock dialogs show AP placements when the shared catalog maps
+the technology to a quest reward or to the exact recipe book currently being used.
+The same validated feed, DLC/active-location filtering and no-hint scouting as the
+tree are reused. Only visible reward rows and their captions change; native OK,
+on-hide and show-tree callbacks, book consumption and check timing are preserved.
+Purchase confirmation dialogs, reveal-only windows, pseudotechnologies, ordinary item
+lists and dialogs triggered by received AP grants retain their native display.
+
+Opening a reward dialog renders cached placements or placeholders. Visible tracked
+dialogs keep the feed updating even with the tree closed. Result arrival, loss of
+connection or a changed binding refreshes their rows, using the native table and
+deferred resize. A stale dialog shows `Preview unavailable` rather than another
+session's placements. Closing, opening a different dialog/item list, or leaving a
+save clears the tracking state. Presentation failures stop dialog previews without
+changing native dialog actions.
+
+Tests cover dialog selection, all eight DLC combinations, excluded locations,
+delayed results, close/reopen, stale bindings and the existing book/quest check
+timing. Native rendering, resize and Harmony installation are not exercised.
 
 ## Embedded AP icon
 
