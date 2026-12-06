@@ -30,6 +30,22 @@ contain both managed game assemblies used by the project.
 Build and test write to the projects' output directories. Set `PluginsPath`
 explicitly to copy the loose development files to a separate directory.
 
+## Embedded AP icon
+
+The client embeds the human-authored 32×32 Archipelago icon with
+[permission from MJB20077](evidence/archipelago-icon-permission.md).
+`APSpriteLoader` centers its unchanged pixels on a transparent 48×48 runtime
+canvas for native UI sizing. Point filtering, clamped edges, no mipmaps and a
+full-rectangle sprite preserve the pixel-art layout. The menu button retains its
+native connection-state tint.
+
+Resource streams are disposed after reading. Failed loads are not cached;
+destroyed Unity sprites or textures are reloaded. Temporary source textures and
+failed canvas allocations are released; successful textures belong to the cached
+sprite for reuse. Unit tests cover resource bytes, cache/retry behavior and stream
+cleanup. Native Unity texture creation and rendering require the game runtime
+and are not exercised by these tests.
+
 ## Received-item HUD
 
 Each versioned item receiver owns its notification queue. A name is queued only
