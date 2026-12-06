@@ -4,6 +4,7 @@ using System.IO;
 using Archipelago.MultiClient.Net;
 using Archipelago.MultiClient.Net.Models;
 using Archipelago.MultiClient.Net.Packets;
+using GraveyardKeepelago.Journal;
 
 namespace GraveyardKeepelago.Archipelago;
 
@@ -18,6 +19,7 @@ internal sealed class ItemPacketReceiver : IDisposable
     public SlotData Slot { get; }
     public IReadOnlyList<NetworkItem> History => _history.Snapshot;
     public bool IsSessionValidated => _sessionValidated && !_disposed;
+    internal JournalInbox Journal { get; }
 
     // Called on the game thread. Packets may be buffered before native DLC
     // validation, but they must not be delivered during that handoff.
@@ -30,10 +32,11 @@ internal sealed class ItemPacketReceiver : IDisposable
         return IsSessionValidated;
     }
 
-    public ItemPacketReceiver(IArchipelagoSession session, SlotData slot)
+    public ItemPacketReceiver(IArchipelagoSession session, SlotData slot, Func<string, string> redact = null)
     {
         Session = session;
         Slot = slot;
+        Journal = new JournalInbox(session.MessageLog, redact ?? (text => text));
         Session.Socket.PacketReceived += Receive;
     }
 
@@ -47,6 +50,7 @@ internal sealed class ItemPacketReceiver : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        Journal.Dispose();
         Session.Socket.PacketReceived -= Receive;
     }
 

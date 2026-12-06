@@ -30,6 +30,32 @@ contain both managed game assemblies used by the project.
 Build and test write to the projects' output directories. Set `PluginsPath`
 explicitly to copy the loose development files to a separate directory.
 
+## Journal history reader
+
+Each item receiver owns a separate MessageLog subscription and bounded inbox.
+Callbacks capture literal text without Unity or file operations. Only the game
+thread drains the current validated receiver into the currently bound save's
+seed/team/slot history. Replaced receivers dispose their subscriptions and clear
+pending messages. Existing history remains readable offline for the same bound
+save; leaving the save clears the displayed identity.
+
+The archive uses a hashed identity filename under
+`BepInEx/config/GraveyardKeepelago/Journal`. It retains 200 messages of at most
+2048 characters each. Credentials pass through the existing connection logger's
+redaction before truncation and persistence. Real sender-location item transfers
+are deduplicated; chat, hints and negative-location/cheat messages can repeat.
+Atomic replacement protects completed files. Corrupt, unsupported or mismatched
+archives are kept unchanged; storage errors leave an in-memory history and emit
+a generic warning. The journal is presentation history, not an item/check ledger.
+
+The pause-menu reader reuses native entries, buttons and bitmap text. It shows a
+snapshot newest first, splits long/multiline messages into bounded pages, and cycles
+with Next page. Network text bypasses localization and NGUI rich-text parsing.
+Closing restores label settings and the native pause-menu background. Menu entry
+navigation follows the actual preceding entry, so Connection and Journal coexist.
+Input, filters, completion and richer scrolling are separate work. Native mouse,
+gamepad, layout and menu transitions are not exercised by the unit tests.
+
 ## Technology tree reward previews
 
 The tree uses the shared technology catalog and only the validated slot's active
