@@ -39,12 +39,9 @@ internal static class TechnologyTreePreviewObjects
         if (unlock == null || !Objects.TryGetValue(unlock, out var reference)) return false;
         var current = ReferenceEquals(Current, reference.Feed);
         var placement = current ? reference.Feed.Get(reference.Location) : null;
-        data = new TechUnlock.TechUnlockData
-        {
-            name = TechnologyRewardPreviews.Name(placement),
-            description = current ? TechnologyRewardPreviews.Description(placement, reference.Location) : "Preview unavailable",
-            sprite = APSpriteLoader.GetSprite("archipelago_32x32"),
-        };
+        data = RewardPreviewIcons.Data(TechnologyRewardPreviews.Name(placement),
+            current ? TechnologyRewardPreviews.Description(placement, reference.Location) : "Preview unavailable",
+            placement, current ? reference.Feed : null);
         return true;
     }
 }

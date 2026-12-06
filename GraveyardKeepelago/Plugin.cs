@@ -118,6 +118,7 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyTreeRewardTooltipPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyRewardDialogPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyRewardItemListPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(RewardPreviewIconAspectPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(FinishedCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(UnlockCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(CollectWorldItemCheckPatch)).Patch();

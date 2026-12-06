@@ -23,13 +23,15 @@ internal sealed class TechnologyRewardPreviews
     private IReadOnlyDictionary<long, RewardPlacement> _placements;
     private Task<IReadOnlyDictionary<long, RewardPlacement>> _request;
     private float _started, _retryAt;
+    internal RewardPreviewIconPolicy Icons { get; }
 
     internal TechnologyRewardPreviews(TechnologyCatalog catalog, IReadOnlyDictionary<string, long> active,
         Func<string, bool> enabledDLC, Func<long[], Task<IReadOnlyDictionary<long, RewardPlacement>>> fetch,
-        Action<string> warning)
+        Action<string> warning, RewardPreviewIconPolicy icons = null)
     {
         _locations = active;
         _catalog = catalog;
+        Icons = icons;
         _fetch = fetch;
         _warning = warning;
         _technologies = catalog.Definitions.Where(pair => enabledDLC(pair.Value.DLC)).ToDictionary(pair => pair.Key,

@@ -72,6 +72,7 @@ public sealed class TechnologyRewardDialogTests
         var row = Assert.Single(dialog.Rows(feed));
         Assert.Equal("Crème 30", row.Name);
         Assert.Equal("René · Other Game\n" + Book, row.Description);
+        Assert.Equal("Crème 30", row.Placement.Item);
         dialog.Clear();
         dialog.Open(feed, "First slice", null!, true, false, false, false);
         Assert.Equal("Crème 40", Assert.Single(dialog.Rows(feed)).Name);
@@ -91,6 +92,7 @@ public sealed class TechnologyRewardDialogTests
         Assert.True(dialog.NeedsRefresh(null!));
         var unavailable = Assert.Single(dialog.Rows(null!));
         Assert.Equal("Preview unavailable", unavailable.Description);
+        Assert.Null(unavailable.Placement);
         var newFeed = Feed(_ => Task.FromResult(Results("New slot")));
         old.SetResult(Results("Old slot"));
         Assert.True(feed.Update(1));

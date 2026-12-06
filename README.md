@@ -37,6 +37,8 @@ Previews read placements without creating hints or checking locations. They requ
 the matching connected AP save. Recipe-book and quest technology reward dialogs
 show the same placements in their native reward rows. Their OK actions and book
 consumption retain the existing behavior.
+Known Graveyard Keeper rewards use native game icons; other games and unavailable
+icons use the AP icon. Progressive rewards use their first stage as a fixed symbol.
 
 ## Building from source
 

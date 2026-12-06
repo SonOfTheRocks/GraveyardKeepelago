@@ -42,12 +42,8 @@ internal static class TechnologyRewardDialogView
         var data = context.Rows(current);
         var rows = Traverse.Create(dialog).Field("_unlocks").GetValue<List<TechTreeGUIUnlockItem>>();
         for (var index = 0; index < rows.Count; index++)
-            rows[index].Draw(index < data.Count ? new TechUnlock.TechUnlockData
-            {
-                name = data[index].Name,
-                description = data[index].Description,
-                sprite = APSpriteLoader.GetSprite("archipelago_32x32"),
-            } : null);
+            rows[index].Draw(index < data.Count ? RewardPreviewIcons.Data(
+                data[index].Name, data[index].Description, data[index].Placement, current) : null);
         dialog.label_header.text = TechnologyRewardDialog.Title;
         dialog.subheader.text = TechnologyRewardDialog.Subtitle;
         dialog.table.Reposition();
