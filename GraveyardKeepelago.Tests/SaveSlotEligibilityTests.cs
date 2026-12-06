@@ -1,9 +1,37 @@
 using GraveyardKeepelago.Progression;
+using GraveyardKeepelago.GameModifications.Patches;
+using HarmonyLib;
+using System.Reflection;
 
 namespace GraveyardKeepelago.Tests;
 
 public class SaveSlotEligibilityTests
 {
+    [Theory]
+    [InlineData(typeof(SaveSlotListShowPatch), nameof(SaveSlotGUI.Show))]
+    [InlineData(typeof(SaveSlotListSelectPatch), nameof(SaveSlotGUI.OnSlotSelect))]
+    [InlineData(typeof(SaveSlotListHoverPatch), nameof(SaveSlotGUI.OnOver))]
+    [InlineData(typeof(SaveSlotListOutPatch), nameof(SaveSlotGUI.OnOut))]
+    public void MenuPatchesTargetTheNativeRowActions(Type patch, string method)
+    {
+        var target = Assert.Single(patch.GetCustomAttributes<HarmonyPatch>()).info;
+        Assert.Equal(typeof(SaveSlotGUI), target.declaringType);
+        Assert.Equal(method, target.methodName);
+        Assert.Single(typeof(SaveSlotGUI).GetMethods(), candidate => candidate.Name == method);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PendingValidationBlocksExistingRowsButNeverInspectsTheNewGameRow(bool newGame)
+    {
+        var reason = SaveSlotEligibility.CurrentReason(
+            () => throw new InvalidDataException("Connection pending validation"), newGame,
+            () => throw new Exception("A save file was read before session validation"));
+        if (newGame) Assert.Null(reason);
+        else Assert.Contains("Connection pending validation", reason!);
+    }
+
     [Fact]
     public void NewGameRowsStaySelectableWithoutReadingAFile()
     {

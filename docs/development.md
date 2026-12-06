@@ -33,9 +33,8 @@ explicitly to copy the loose development files to a separate directory.
 ## Save startup validation
 
 `SaveStartupGuard` and `SaveSlotEligibility` provide startup validation without
-Unity or network calls. Native load/new-game callbacks now use the guard; the
-save-slot menu does not inspect or disable individual rows yet. The versioned-login
-gate stays closed.
+Unity or network calls. Native load/new-game callbacks and the save-slot menu use
+the guard. The versioned-login gate stays closed.
 
 Without a connection, vanilla records are accepted and every AP progress namespace
 is rejected, including corrupt or future versions. A connected guard validates the
@@ -45,12 +44,20 @@ any existing AP binding is rejected. The current progress format is unchanged.
 
 Loading validates the deserialized record before the native continuation assigns
 the active save and restores its world. New-game completion rechecks the selected
-connection and stores the binding before the first native save. The earlier
-CreateNewSave postfix no longer creates a binding before native initialization.
+connection and stores the binding before the first native save. The creation
+postfix captures the new save object; binding waits for native initialization.
 Pending/unvalidated connections cannot authorize startup. Rejection clears AP
 runtime state, restores the previous selected slot on load, and returns to the
 title screen through the native error dialog; it never invokes the rejected
 loading/first-save continuation.
+
+Save-slot rows are dimmed and cannot be selected when their AP binding, connection
+or stored data is unsuitable. A native tooltip explains why with mouse or gamepad
+focus; native deletion remains available. The new-game row never reads a file.
+Binary inspection projects only the phrase list from SmartSerializer v1; unknown
+versions/types fall back to native deserialization, and JSON uses GameSave.FromJSON.
+Inspection never invokes PlatformSpecific.LoadGame or writes the save. The actual
+load callback still validates again, including after a connection change.
 
 ## Slot data contract
 
