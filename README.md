@@ -44,7 +44,12 @@ Open **Journal** from the pause menu to read received chat, item and system
 messages. The newest messages appear first; **Next page** cycles through a snapshot
 of the history and **Close** returns to the menu. Reopen to include newer messages.
 The latest 200 messages are stored per seed/team/slot in
-`BepInEx/config/GraveyardKeepelago/Journal`. This reader has no message input yet.
+`BepInEx/config/GraveyardKeepelago/Journal`.
+Type a single-line message (up to 500 characters) and select **Send** to submit it.
+Enter only ends editing. The same field accepts explicitly typed AP commands.
+Unsent drafts are not stored and are discarded on close or connection/save changes.
+Reopen the journal to see new server responses. If delivery is uncertain, check
+the history before retrying; messages are never retried automatically.
 
 ## Building from source
 

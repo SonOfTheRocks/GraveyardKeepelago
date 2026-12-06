@@ -99,7 +99,7 @@ namespace GraveyardKeepelago
 
                 _archipelago = new GKArchipelagoClient(_logger, _harmony, OnItemReceived,
                     Path.Combine(Paths.ConfigPath, "GraveyardKeepelago", "Journal"));
-                _journalWindow = new JournalWindow(_archipelago.Journal, _logger.LogWarning);
+                _journalWindow = new JournalWindow(_archipelago.Journal, _logger.LogWarning, _archipelago.CreateJournalComposer);
                 // Bind at graph startup, including graphs started before slot initialization.
                 _saveChecksHarmony = new Harmony($"{PluginInfo.PLUGIN_GUID}.SaveChecks");
                 _saveChecksHarmony.CreateClassProcessor(typeof(QuestFlowPatch)).Patch();

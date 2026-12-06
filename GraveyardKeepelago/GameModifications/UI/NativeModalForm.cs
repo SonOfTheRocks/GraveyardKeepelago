@@ -70,6 +70,17 @@ internal sealed class NativeModalForm : IDisposable
         _depth += 2;
     }
 
+    public NativeActionButton AddActionButton(string text, Action clicked)
+    {
+        var caption = _prototypes.CloneLabel(_root.transform, string.Empty, _depth++);
+        _captions.Add(caption);
+        var button = new NativeActionButton(_prototypes, _dialog, _root.transform, text, clicked, _depth);
+        _depth += 2;
+        _layout.Add(caption, button.Place);
+        AddNavigation(button.GameObject);
+        return button;
+    }
+
     public void Show()
     {
         for (var i = 0; i < _navigation.Count; i++)

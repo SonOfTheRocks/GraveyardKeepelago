@@ -53,8 +53,32 @@ snapshot newest first, splits long/multiline messages into bounded pages, and cy
 with Next page. Network text bypasses localization and NGUI rich-text parsing.
 Closing restores label settings and the native pause-menu background. Menu entry
 navigation follows the actual preceding entry, so Connection and Journal coexist.
-Input, filters, completion and richer scrolling are separate work. Native mouse,
+Filters, completion and richer scrolling are separate work. Native mouse,
 gamepad, layout and menu transitions are not exercised by the unit tests.
+
+## Journal message input
+
+The reader reuses `NativeModalForm`/`NativeTextInput` and a cloned native action
+button for explicit Send. Paging and Close retain their native dialog buttons.
+Enter ends editing and clears the native Select key; it does not send. Focus on
+the input or form button suppresses the underlying dialog shortcut, preventing
+the same key from also paging. Existing game-shortcut guards remain in effect.
+
+Each composer captures the exact receiver, session, item manager, save object and
+journal identity. Readiness is checked on refresh and immediately before calling
+the captured session's `Say`. Old UI callbacks cannot operate a replacement
+composer. Changed or invalid bindings permanently invalidate the composer and
+discard its draft; reopening creates a new one. Drafts remain in memory across
+pages, are cleared on close/success, and are never saved or logged.
+
+The local input limit is 500 characters. Empty, whitespace-only, multiline,
+control-character and oversized messages are rejected without sending. Valid
+text, including accents and explicit AP commands, is submitted unchanged. No
+local echo is manufactured; server responses arrive through the journal inbox.
+A send exception is treated as uncertain delivery without exposing exception
+text or retrying. Reopen and check history before a deliberate retry. Tests use
+strict session mocks and cover scope changes, late validation failure, reentrancy,
+payload validation, failures and the form/dialog focus decision.
 
 ## Technology tree reward previews
 
