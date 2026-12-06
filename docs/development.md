@@ -34,7 +34,7 @@ explicitly to copy the loose development files to a separate directory.
 
 `SaveStartupGuard` and `SaveSlotEligibility` provide startup validation without
 Unity or network calls. Native load/new-game callbacks and the save-slot menu use
-the guard. The versioned-login gate stays closed.
+the guard. Only a current validated connection can authorize AP startup.
 
 Without a connection, vanilla records are accepted and every AP progress namespace
 is rejected, including corrupt or future versions. A connected guard validates the
@@ -98,10 +98,10 @@ reconnect to a bound save; diagnostic APWorld version text and an unused Portal
 rating do not change runtime settings. Save identity still comes from the
 authenticated seed/team/slot, not from slot-data defaults.
 
-The manifest version matches the shared APWorld data pin. Structural validity
-is tested independently from the runtime gate: **even a valid matching slot is
-still rejected while versioned gameplay is disabled**. The gate has no bypass
-parameter. Missing versions cannot select the retained old implementation path.
+Slots with the embedded manifest's data version can connect when the full slot
+contract and native DLC checks pass. Initial login and reconnect use the same
+contract rejection path. Missing or mismatched versions cannot select the retained
+old implementation path; there is no compatibility override.
 Trap weights/percentage are generation settings, not additional client runtime
 requirements. DeathLink is not emitted by this APWorld and remains off.
 
@@ -120,7 +120,7 @@ after its existing contract and native DLC checks have succeeded.
 
 Tests cover all eight enabled combinations, all 64 enabled/installed combinations,
 invalid and missing fields, numeric boundaries, immutable snapshots, changed
-reconnect settings and the continued runtime gate. Native availability is injected
+reconnect settings and acceptance of matching contracts. Native availability is injected
 in unit tests; live connection/Unity DLC validation remains an in-game check.
 
 ## Single-DLL package
@@ -142,14 +142,13 @@ directory free of the loose development DLLs.
 The Windows smoke test copies only the packaged client to an isolated directory.
 It checks type discovery, BepInEx metadata, merged dependencies, and initialization
 of the local ID cache without sidecar tables. It does not start Unity or connect to
-a multiworld. The package is for testing the existing client runtime. Use a client
-with matching shared-data runtime support; the gameplay gate remains closed.
+a multiworld. Use matching APWorld/client shared data and valid slot settings.
 
 ## Shared grants and native IDs
 
 Both consumers pin the same shared-data revision. The client embeds its source
 files and reads compatibility from `manifest.json`. Generate development seeds
-with matching data; the versioned-login gate is currently closed.
+with matching data; the slot must pass contract and native DLC validation.
 
 AP item and location names use Latin letters, including Latin accents. Native
 craft, item, technology and phrase IDs retain their exact game spelling, including
