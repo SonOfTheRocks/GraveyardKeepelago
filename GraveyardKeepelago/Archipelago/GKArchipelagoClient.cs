@@ -166,7 +166,8 @@ namespace GraveyardKeepelago.Archipelago
                 var helper = receiver.Session.Locations;
                 var active = helper.AllLocations.ToDictionary(id => helper.GetLocationNameFromId(id, GameName), id => id);
                 _technologyPreviews = new TechnologyRewardPreviews(TechnologyCatalog.LoadDefault(), active,
-                    receiver.Slot.DLCs.IsContentEnabled, ids => ServerRewardPreviewSource.Read(helper, ids), Logger.LogWarning);
+                    receiver.Slot.DLCs.IsContentEnabled, ids => ServerRewardPreviewSource.Read(helper, ids), Logger.LogWarning,
+                    new RewardPreviewIconPolicy(ClientContractLoader.LoadDefault(), GameName, receiver.Slot.DLCs.IsContentEnabled));
                 _previewReceiver = receiver;
             }
             return _technologyPreviews;

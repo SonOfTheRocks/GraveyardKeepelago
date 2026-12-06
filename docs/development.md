@@ -36,7 +36,7 @@ The tree uses the shared technology catalog and only the validated slot's active
 locations from enabled DLCs. Quest technologies use their catalogued quest reward;
 recipe-book technologies use their one authored location. Other technologies show
 their active research locations. Native hidden-technology visibility is preserved.
-The existing AP icon and native mouse/gamepad tooltips show item, recipient, game
+Native reward icons and native mouse/gamepad tooltips show item, recipient, game
 and location, with a placeholder until placement data is available.
 
 Only `TechTreeGUIItem.Draw` scopes replacement of `GetVisibleUnlocksList`. Preview
@@ -73,6 +73,31 @@ changing native dialog actions.
 Tests cover dialog selection, all eight DLC combinations, excluded locations,
 delayed results, close/reopen, stale bindings and the existing book/quest check
 timing. Native rendering, resize and Harmony installation are not exercised.
+
+## Native reward preview icons
+
+The tree and book/quest reward rows share a presentation-only icon resolver.
+Exact AP item names and game names select grants from enabled shared data. Recipes,
+blueprints, work, perks, items, buffs, NPC relations and technology unlocks resolve
+through native definitions and sprite collections. Research-point gem sprites and
+monster animation-frame icons reuse the mappings from PR #2. The resolver never
+constructs items, grants rewards, runs scripts or changes technology definitions.
+Technology fallback icons read preserved native unlocks, never randomized previews.
+
+Progressive rewards use their first stage as a fixed representative, independent
+of received counts. Hidden unlock metadata is preserved. Organ-workbench recipes
+may use the paired normal recipe's icon, derived from shared item keys, when their
+own icon is unavailable. Native IDs retain exact spelling; no legacy-ID aliases
+are introduced. Casual Prayer uses the native empty-symbol prayer-book sprite.
+Foreign-game, unknown, disabled-DLC and unresolved rewards keep the approved AP
+icon. Preview rows preserve sprite aspect ratio through NGUI and restore the row's
+original setting when reused for ordinary content. No artwork or category badges
+are generated.
+
+Tests cover source selection, unchanged grants, exact names/IDs, first-stage
+selection, all eight DLC combinations, recipe pairs and failure fallback. Actual
+sprite availability, NGUI aspect rendering and Harmony wiring require the native
+runtime and are not exercised by these tests.
 
 ## Embedded AP icon
 

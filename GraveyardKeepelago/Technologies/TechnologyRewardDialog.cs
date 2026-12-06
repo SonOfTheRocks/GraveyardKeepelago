@@ -27,14 +27,14 @@ internal sealed class TechnologyRewardDialog
         _locations = feed.Locations(technology).ToArray();
     }
 
-    internal IReadOnlyList<(string Name, string Description)> Rows(TechnologyRewardPreviews current)
+    internal IReadOnlyList<(string Name, string Description, RewardPlacement Placement)> Rows(TechnologyRewardPreviews current)
     {
         var matches = ReferenceEquals(_feed, current);
         return _locations.Select(location =>
         {
             var placement = matches ? _feed.Get(location) : null;
             return (TechnologyRewardPreviews.Name(placement), matches
-                ? TechnologyRewardPreviews.Description(placement, location) : "Preview unavailable");
+                ? TechnologyRewardPreviews.Description(placement, location) : "Preview unavailable", placement);
         }).ToArray();
     }
 
