@@ -50,6 +50,10 @@ Enter only ends editing. The same field accepts explicitly typed AP commands.
 Unsent drafts are not stored and are discarded on close or connection/save changes.
 Reopen the journal to see new server responses. If delivery is uncertain, check
 the history before retrying; messages are never retried automatically.
+At the end of a command, **Next suggestion** cycles matching commands or names;
+**Use suggestion** replaces the draft with the displayed canonical suggestion.
+Selections and edits in the middle are left alone. Tab keeps its normal focus
+navigation. Choosing a suggestion never sends it; select **Send** separately.
 
 ## Building from source
 

@@ -22,6 +22,8 @@ internal sealed class JournalWindow : IDisposable
     private NativeModalForm _form;
     private NativeTextInput _input;
     private NativeActionButton _send;
+    private NativeActionButton _complete, _nextSuggestion;
+    private readonly JournalCompletionState _completion = new();
     internal JournalWindow(JournalHistory history, Action<string> warning, Func<JournalComposer> createComposer)
     { _history = history; _warning = warning; _createComposer = createComposer; }
     internal void Update()
@@ -34,6 +36,7 @@ internal sealed class JournalWindow : IDisposable
             _input.Value = _composer.Draft;
             _input.SetEditable(_composer.CanEdit);
             _send.SetEnabled(_composer.CanSend);
+            UpdateCompletion();
             _form.Reposition(); RenderText();
         }
         var menu = GUIElements.me?.ingame_menu;
@@ -63,12 +66,16 @@ internal sealed class JournalWindow : IDisposable
                 _form = new NativeModalForm(dialog);
                 _input = _form.AddTextInput("Message");
                 _input.Input.characterLimit = JournalComposer.Limit;
+                _input.Input.selectAllTextOnFocus = false;
                 var composer = _composer;
                 _send = _form.AddActionButton("Send", () => Send(composer));
+                _nextSuggestion = _form.AddActionButton("Next suggestion", () => Complete(composer, false));
+                _complete = _form.AddActionButton("Use suggestion", () => Complete(composer, true));
             }
             _composer.Refresh();
             _input.Value = _composer.Draft;
             _input.SetEditable(_composer.CanEdit);
+            UpdateCompletion();
             _form.Prepare();
             var menu = GUIElements.me.ingame_menu;
             if (menu != null && menu.is_shown_and_top)
@@ -102,10 +109,34 @@ internal sealed class JournalWindow : IDisposable
     }
     private void RenderText()
     {
-        var text = new string('\n', _form.ReservedLineCount) + _composer.Status + "\n\n" + _pages[_page];
+        var text = new string('\n', _form.ReservedLineCount) + _composer.Status + "\n" + _completion.Display + "\n\n" + _pages[_page];
         if (_dialog.label_1.text == text) return;
         _dialog.label_1.text = text;
         _dialog.table.Reposition(); _dialog.UpdateAllAnchors();
+    }
+    private void UpdateCompletion()
+    {
+        var selection = _input.ReadSelection();
+        if (_composer.CanEdit) _completion.Update(_composer.Completion, _input.Value, selection.Cursor, selection.Start, selection.End);
+        else _completion.Clear();
+        var enabled = _composer.CanEdit && _completion.Selected != null;
+        _complete.SetEnabled(enabled); _nextSuggestion.SetEnabled(enabled);
+    }
+    private void Complete(JournalComposer expected, bool apply)
+    {
+        if (!_open || !ReferenceEquals(_composer, expected) || _input == null) return;
+        var offered = _completion.Selected;
+        _composer.Draft = _input.Value; _composer.Refresh();
+        if (!_composer.CanEdit) { _input.Value = _composer.Draft; UpdateCompletion(); return; }
+        UpdateCompletion();
+        if (apply && ReferenceEquals(offered, _completion.Selected) && _composer.ApplyCompletion(_completion))
+        {
+            _input.Value = _composer.Draft;
+            _input.MoveCaretToEnd();
+        }
+        else if (!apply) _completion.Next();
+        _input.Value = _composer.Draft;
+        UpdateCompletion(); _send.SetEnabled(_composer.CanSend); RenderText();
     }
     private void Restore()
     {
@@ -129,6 +160,7 @@ internal sealed class JournalWindow : IDisposable
     {
         _composer?.Close(); _composer = null;
         _form?.Dispose(); _form = null; _input = null; _send = null;
+        _complete = _nextSuggestion = null; _completion.Clear();
     }
     public void Dispose() { Close(); _entry?.Dispose(); _entry = null; }
 }

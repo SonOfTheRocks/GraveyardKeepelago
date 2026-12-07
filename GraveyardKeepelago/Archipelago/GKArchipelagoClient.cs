@@ -199,8 +199,12 @@ namespace GraveyardKeepelago.Archipelago
             var save = _checkSave;
             var key = Journal.Key;
             var session = receiver?.Session;
-            return new JournalComposer(() => key != null && Journal.Key == key && manager != null &&
-                IsCurrentCheckSave(save) && IsCurrentItemSave(receiver, manager), text => session.Say(text));
+            bool Current() => key != null && Journal.Key == key && manager != null &&
+                IsCurrentCheckSave(save) && IsCurrentItemSave(receiver, manager);
+            var completion = Current() ? JournalCompletion.ForSlot(
+                ClientContractLoader.LoadDefault(), receiver.Slot.DLCs.IsContentEnabled,
+                session.Locations.AllLocations.Select(id => session.Locations.GetLocationNameFromId(id, GameName))) : null;
+            return new JournalComposer(Current, text => session.Say(text), completion);
         }
 
         internal void BindSaveChecks(GameSave save, bool newSave)

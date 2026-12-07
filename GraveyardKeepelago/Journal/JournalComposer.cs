@@ -9,15 +9,25 @@ internal sealed class JournalComposer
     private readonly Func<bool> _current;
     private readonly Action<string> _send;
     private bool _invalid, _busy, _uncertain;
+    internal JournalCompletion Completion { get; }
     internal string Draft { get; set; } = string.Empty;
     internal string Status { get; private set; } = "Select Send to submit a message. Enter only ends editing.";
     internal bool CanSend => !_invalid && !_busy && !_uncertain && Valid(Draft);
     internal bool CanEdit => !_invalid && !_busy && !_uncertain;
-    internal JournalComposer(Func<bool> current, Action<string> send) { _current = current; _send = send; }
+    internal JournalComposer(Func<bool> current, Action<string> send, JournalCompletion completion = null)
+    { _current = current; _send = send; Completion = completion ?? new JournalCompletion(null, null); }
+    internal bool ApplyCompletion(JournalCompletionState state)
+    {
+        Refresh();
+        if (!CanEdit) { state.Clear(); return false; }
+        if (!state.TryApply(Completion, Draft, out var value)) return false;
+        Draft = value;
+        return true;
+    }
     private static bool Valid(string text) => !string.IsNullOrWhiteSpace(text) && text.Length <= Limit && !text.Any(char.IsControl);
     internal void Refresh()
     {
-        if (_invalid) return;
+        if (_invalid) { Draft = string.Empty; return; }
         try { if (_current()) return; } catch (Exception) { }
         _invalid = true; Draft = string.Empty;
         Status = "Connection changed. Reopen the journal to write again.";
