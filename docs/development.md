@@ -49,7 +49,7 @@ archives are kept unchanged; storage errors leave an in-memory history and emit
 a generic warning. The journal is presentation history, not an item/check ledger.
 
 The pause-menu reader reuses native entries, buttons and bitmap text. It shows a
-snapshot newest first, splits long/multiline messages into bounded pages, and cycles
+history newest first, splits long/multiline messages into bounded pages, and cycles
 with Next page. Network text bypasses localization and NGUI rich-text parsing.
 Closing restores label settings and the native pause-menu background. Menu entry
 navigation follows the actual preceding entry, so Connection and Journal coexist.
@@ -66,11 +66,11 @@ archive. Records without it remain Uncategorized and appear only under All;
 unsupported category values preserve the archive through the existing load-error
 path. No slot or shared-data version changes are involved.
 
-The native Filter button cycles All, Chat, Items and System. A private snapshot
+The native Filter button cycles All, Chat, Items and System. A private view
 keeps the existing newest-first ordering and bounded page splitting. Switching
 filters resets pagination, shows an explicit empty-state page where needed, and
 does not touch the archived history, draft, completion or sender. Reopening resets
-to All and takes a fresh snapshot. Closing clears the snapshot. Offline reading
+to All and takes a fresh view. Closing clears the view. Offline reading
 retains the same bound-save behavior, and stale callbacks cannot filter a different
 composer or journal identity. On a focused form button the native dialog keeps
 Back/Close available while its competing Select action is cleared; text editing
@@ -78,6 +78,16 @@ retains the full shortcut guard. Tests cover typed capture, hint classification,
 exclusive filtering, paging, snapshot isolation, category roundtrips and missing/
 invalid category metadata. Native layout and mouse/gamepad interaction remain
 untested.
+
+Accepted history batches and identity changes advance an in-memory revision;
+duplicate-only batches do not. The open reader refreshes on revision changes
+without recreating its form, input, composer or completion state. Page zero
+follows new matching messages. Older pages anchor the retained entry object and
+text offset, including messages with identical text/timestamps and split pages.
+If retention removes the anchor, the reader selects the oldest available page
+and displays a notice. Latest returns to page zero. The archive schema and
+200-message bound remain unchanged. Tests cover live filtering, chunk anchors,
+retention at constant count, empty views and revision changes.
 
 ## Journal message input
 
@@ -100,7 +110,7 @@ control-character and oversized messages are rejected without sending. Valid
 text, including accents and explicit AP commands, is submitted unchanged. No
 local echo is manufactured; server responses arrive through the journal inbox.
 A send exception is treated as uncertain delivery without exposing exception
-text or retrying. Reopen and check history before a deliberate retry. Tests use
+text or retrying. Check history, then reopen before a deliberate retry. Tests use
 strict session mocks and cover scope changes, late validation failure, reentrancy,
 payload validation, failures and the form/dialog focus decision.
 
