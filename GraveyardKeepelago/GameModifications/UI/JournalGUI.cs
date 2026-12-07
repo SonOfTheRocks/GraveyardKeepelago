@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GraveyardKeepelago.Journal;
+using HarmonyLib;
+using UnityEngine;
+
+namespace GraveyardKeepelago.GameModifications.UI;
+
+internal sealed class JournalGUI : BaseGameGUI
+{
+    private JournalHistory _history;
+    private Func<JournalComposer> _createComposer;
+    private JournalComposer _composer;
+    private string _key;
+    private long _revision;
+    private NativeUiPrototypeCatalog _prototypes;
+    private JournalScrollLayout _layout;
+    private readonly JournalScrollView _scroll = new();
+    private readonly JournalCompletionState _completion = new();
+    private readonly List<(UILabel Time, UILabel Body)> _pool = new();
+    private readonly Dictionary<JournalEntry, float> _heights = new();
+    private Transform _viewport, _staging;
+    private UIPanel _clip;
+    private UIWidget _background;
+    private UILabel _measure, _status, _suggestion, _empty;
+    private NativeTextInput _input;
+    private NativeActionButton _send, _filter, _latest, _next, _use;
+    private UIScrollBar _bar;
+    private bool _sync;
+    private float _width, _height;
+    private int _editFrame = -1;
+    private readonly List<GamepadNavigationItem> _actions = new();
+    private readonly List<(NativeActionButton Button, Action Action, GamepadNavigationItem Navigation)> _bindings = new();
+    private static JournalGUI _current;
+    internal static bool Editing => _current != null && _current.is_shown &&
+        (UIInput.selection == _current._input?.Input || _current._editFrame == Time.frameCount);
+    internal static bool CanUseGameCallbacks => MainGame.game_started && MainGame.me?.player != null && MainGame.me.player.components.character != null;
+
+    internal void Build(JournalHistory history, Func<JournalComposer> composer)
+    {
+        _history = history; _createComposer = composer;
+        _prototypes = new NativeUiPrototypeCatalog(GUIElements.me.dialog);
+        gameObject.AddComponent<NativeFormMarker>();
+        var controller = gameObject.AddComponent<GamepadNavigationController>();
+        controller.auto_select = true;
+        controller.vertical_settings = new GamepadNavigationSettings(); controller.horizontal_settings = new GamepadNavigationSettings();
+        var panel = gameObject.AddComponent<UIPanel>();
+        panel.depth = GUIElements.me.map.GetComponentInChildren<UIScrollView>(true).panel.depth + 1;
+        _staging = new GameObject("Journal staging") { layer = gameObject.layer }.transform;
+        _staging.SetParent(transform, false); _staging.gameObject.SetActive(false);
+        var nativeBack = GUIElements.me.inventory.transform.Find("dark back")?.GetComponent<UIWidget>();
+        if (nativeBack == null) throw new InvalidOperationException("Native character background is missing.");
+        _background = NativeUiPrototypeCatalog.Clone(nativeBack.gameObject, transform, "Journal native background").GetComponent<UIWidget>();
+        foreach (var collider in _background.GetComponentsInChildren<Collider2D>(true)) collider.enabled = false;
+        _background.rawPivot = UIWidget.Pivot.Center; _background.transform.localScale = Vector3.one; _background.depth = 0;
+        _measure = Label(transform, "", 10); _measure.gameObject.SetActive(false);
+        var view = new GameObject("Journal history") { layer = gameObject.layer }; view.transform.SetParent(transform, false);
+        _viewport = view.transform; _clip = view.AddComponent<UIPanel>(); _clip.depth = panel.depth + 1;
+        _clip.clipping = UIDrawCall.Clipping.SoftClip; _clip.clipSoftness = Vector2.zero;
+        var area = view.AddComponent<BoxCollider2D>(); area.isTrigger = true;
+        UIEventListener.Get(view).onScroll = (_, amount) => Move(-amount * _layout.Line * 8);
+        UIEventListener.Get(view).onDrag = (_, delta) => Move(delta.y * UIRoot.GetPixelSizeAdjustment(gameObject));
+        _empty = Label(_viewport, "No messages in this view.", 11);
+        _status = Label(transform, "", 10); _suggestion = Label(transform, "", 10);
+        _status.overflowMethod = UILabel.Overflow.ClampContent; _status.maxLineCount = 2;
+        _suggestion.overflowMethod = UILabel.Overflow.ClampContent; _suggestion.maxLineCount = 1;
+        var help = Label(transform, "Wheel/drag: scroll · PgUp/PgDn · End: latest · Message Up/Down: recall", 10);
+        help.overflowMethod = UILabel.Overflow.ClampContent; help.maxLineCount = 1;
+        _input = new NativeTextInput(_prototypes, transform, false, 20);
+        _input.Input.characterLimit = JournalComposer.Limit; _input.Input.selectAllTextOnFocus = false;
+        UIEventListener.Get(_input.GameObject).onKey = (_, key) => { if (key == KeyCode.Escape || key == KeyCode.Tab) _editFrame = Time.frameCount; };
+        _input.GameObject.AddComponent<JournalHistoryInput>();
+        _send = Button("Send", () => { if (!Current()) return; _composer.Draft = _input.Value; _composer.Send(); _input.Value = _composer.Draft; RefreshControls(); });
+        _filter = Button("Filter: All", () => { if (!Current()) return; _scroll.NextFilter(); Rebuild(); });
+        _latest = Button("Latest", () => { if (!Current()) return; _scroll.Latest(); DrawRows(); });
+        _next = Button("Next suggestion", () => Complete(false)); _use = Button("Use suggestion", () => Complete(true));
+        var inputNav = _input.GameObject.AddComponent<UIKeyNavigation>(); inputNav.constraint = UIKeyNavigation.Constraint.Explicit;
+        var controls = GetComponentsInChildren<UIKeyNavigation>(true);
+        for (var index = 0; index < controls.Length; index++) controls[index].onTab = controls[(index + 1) % controls.Length].gameObject;
+        BuildScrollbar();
+        Align(help, true);
+    }
+
+    private UILabel Label(Transform parent, string text, int depth)
+    {
+        // Runtime row growth still clones into an inactive staging parent.
+        var label = _prototypes.CloneLabel(_staging ?? parent, text, depth);
+        label.transform.SetParent(parent, false); label.transform.localScale = Vector3.one;
+        _prototypes.ApplyInputTypography(label); label.fontSize = _prototypes.RegularText.fontSize;
+        label.applyGradient = false; label.color = _prototypes.RegularText.color;
+        label.supportEncoding = false; label.maxLineCount = 0; label.overflowMethod = UILabel.Overflow.ResizeHeight;
+        return label;
+    }
+    private NativeActionButton Button(string text, Action action)
+    {
+        var button = new NativeActionButton(_prototypes, GUIElements.me.dialog, transform, text, () => { }, 20);
+        button.GameObject.AddComponent<UIKeyNavigation>().constraint = UIKeyNavigation.Constraint.Explicit;
+        var navigation = button.GameObject.AddComponent<GamepadNavigationItem>();
+        navigation.SetCallbacks(() => button.SetFocused(true), () => button.SetFocused(false), () => { });
+        _actions.Add(navigation);
+        _bindings.Add((button, action, navigation));
+        return button;
+    }
+    private UILabel _help;
+    private void Align(UILabel help = null, bool force = false)
+    {
+        if (help != null) _help = help;
+        var map = GUIElements.me.map.GetComponentInChildren<UIScrollView>(true).panel;
+        var region = map.finalClipRegion; var native = _prototypes.RegularText.transform.lossyScale;
+        var parent = transform.parent.lossyScale; var scale = map.transform.lossyScale;
+        transform.position = map.transform.TransformPoint(new Vector3(region.x, region.y, 0));
+        var width = region.z * Mathf.Abs(scale.x / native.x); var height = region.w * Mathf.Abs(scale.y / native.y);
+        var fit = JournalScrollLayout.FitScale(width, height, _measure.fontSize);
+        transform.localScale = new Vector3(native.x / parent.x * fit, native.y / parent.y * fit, 1);
+        width /= fit; height /= fit;
+        if (!force && Mathf.Approximately(width, _width) && Mathf.Approximately(height, _height)) return;
+        _width = width; _height = height;
+        _measure.text = "2000-00-00\n00:00"; _measure.overflowMethod = UILabel.Overflow.ResizeFreely;
+        var timeWidth = _measure.printedSize.x;
+        _layout = new JournalScrollLayout(width, height, _measure.fontSize, timeWidth);
+        _background.width = Mathf.RoundToInt(width); _background.height = Mathf.RoundToInt(height);
+        _background.transform.localPosition = Vector3.zero;
+        _measure.width = Mathf.FloorToInt(_layout.BodyWidth); _measure.overflowMethod = UILabel.Overflow.ResizeHeight;
+        _viewport.localPosition = new Vector3(_layout.History.CenterX, _layout.History.CenterY, 0);
+        _clip.baseClipRegion = new Vector4(0, 0, _layout.History.Width, _layout.History.Height);
+        _viewport.GetComponent<BoxCollider2D>().size = new Vector2(_layout.History.Width, _layout.History.Height);
+        Place(_empty, new JournalRect(-_layout.History.Width / 2, _layout.History.Height / 2, _layout.History.Width, _layout.Line));
+        Place(_status, _layout.Status); Place(_suggestion, _layout.Suggestion); Place(_help, _layout.Help);
+        _input.Place(_layout.Input.X, _layout.Input.Top, _layout.Input.Width, _layout.Input.Height);
+        Place(_send, _layout.Send); Place(_filter, _layout.Filter); Place(_latest, _layout.Latest); Place(_next, _layout.Next); Place(_use, _layout.Use);
+        PlaceScrollbar(); _heights.Clear();
+        if (_composer != null) Rebuild();
+    }
+    private static void Place(UILabel label, JournalRect bounds)
+    { label.transform.localPosition = new Vector3(bounds.X, bounds.Top, 0); label.width = Mathf.FloorToInt(bounds.Width); label.height = Mathf.CeilToInt(bounds.Height); }
+    private static void Place(NativeActionButton button, JournalRect bounds) => button.Place(bounds.X, bounds.Top, bounds.Width, bounds.Height);
+    private void BuildScrollbar()
+    {
+        var root = new GameObject("Journal scrollbar") { layer = gameObject.layer }; root.transform.SetParent(transform, false);
+        UI2DSprite Part(string name, int depth)
+        {
+            var go = NativeUiPrototypeCatalog.Clone(_prototypes.SelectionBackground.gameObject, root.transform, name);
+            foreach (var old in go.GetComponentsInChildren<Collider2D>(true)) old.enabled = false;
+            var auto = go.GetComponent<PolygonColliderAutoSize>(); if (auto != null) auto.enabled = false;
+            var sprite = go.GetComponent<UI2DSprite>(); sprite.transform.localScale = Vector3.one; sprite.depth = depth;
+            var hit = go.GetComponent<BoxCollider2D>() ?? go.AddComponent<BoxCollider2D>(); hit.enabled = hit.isTrigger = true;
+            UIEventListener.Get(go).onScroll = (_, amount) => Move(-amount * _layout.Line * 8);
+            return sprite;
+        }
+        var track = Part("Track", 18); track.alpha = 0.4f; var handle = Part("Handle", 19);
+        _bar = root.AddComponent<UIScrollBar>(); _bar.backgroundWidget = track; _bar.foregroundWidget = handle;
+        _bar.fillDirection = UIProgressBar.FillDirection.TopToBottom;
+        _bar.onChange.Add(new EventDelegate((EventDelegate.Callback)(() => { if (_sync || !Current()) return; _scroll.SetNormalized(_bar.value); DrawRows(); })));
+    }
+    private void PlaceScrollbar()
+    {
+        var bounds = _layout.Scrollbar; _bar.transform.localPosition = new Vector3(bounds.CenterX, bounds.CenterY, 0);
+        foreach (var widget in new[] { _bar.backgroundWidget, _bar.foregroundWidget })
+        { NativeSpriteFrame.Fit((UIBasicSprite)widget, bounds.Width, bounds.Height, Vector2.zero); NGUITools.UpdateWidgetCollider(widget.gameObject, true); }
+    }
+    private bool Current() => is_shown && _composer != null && _key != null && _history.Key == _key;
+    public override void Open()
+    {
+        _key = _history.Key; _composer = _createComposer(); _scroll.Open(); _completion.Clear(); _input.Value = string.Empty;
+        var expected = _composer;
+        foreach (var binding in _bindings)
+        {
+            Action action = () => { if (Current() && ReferenceEquals(_composer, expected)) binding.Action(); };
+            binding.Button.SetAction(action);
+            binding.Navigation.SetCallbacks(() => binding.Button.SetFocused(true), () => binding.Button.SetFocused(false),
+                () => { if (binding.Navigation.active) action(); });
+        }
+        _input.GameObject.GetComponent<JournalHistoryInput>().Move = direction =>
+        {
+            if (!Current() || !ReferenceEquals(_composer, expected)) return;
+            _composer.Draft = _input.Value; _composer.Recall(direction); _input.Value = _composer.Draft;
+            _input.MoveCaretToEnd(); RefreshControls();
+        };
+        base.Open(); _current = this; Align(); Rebuild(); RefreshControls(); gamepad_controller.ReinitItems(true);
+    }
+    public override void Update()
+    {
+        if (!is_shown_and_top) return;
+        if (!Current()) { Hide(false); return; }
+        Align();
+        if (_revision != _history.Revision) Rebuild();
+        _composer.Draft = _input.Value; _composer.Refresh(); _input.Value = _composer.Draft;
+        if (Editing)
+        {
+            if (_input.Input.isSelected) _editFrame = Time.frameCount;
+            if (for_gamepad && LazyInput.GetKeyDown(GameKey.Back)) { _input.Input.isSelected = false; LazyInput.ClearKeyDown(GameKey.Back); }
+            LazyInput.ClearKeyDown(GameKey.Back);
+            LazyInput.ClearKeyDown(GameKey.Select);
+        }
+        else
+        {
+            base.Update();
+            if (!Current()) return;
+            var direction = LazyInput.GetDirection();
+            if (Mathf.Abs(direction.y) > 0.1f) Move(-direction.y * _layout.Line * 18 * Time.unscaledDeltaTime);
+            if (UnityEngine.Input.GetKeyDown(KeyCode.PageUp)) Move(-_layout.History.Height * 0.8f);
+            if (UnityEngine.Input.GetKeyDown(KeyCode.PageDown)) Move(_layout.History.Height * 0.8f);
+            if (UnityEngine.Input.GetKeyDown(KeyCode.End)) { _scroll.Latest(); DrawRows(); }
+        }
+        RefreshControls();
+    }
+    private void RefreshControls()
+    {
+        _input.SetEditable(_composer.CanEdit); _send.SetEnabled(_composer.CanSend);
+        var selection = _input.ReadSelection();
+        if (_composer.CanEdit) _completion.Update(_composer.Completion, _input.Value, selection.Cursor, selection.Start, selection.End); else _completion.Clear();
+        _suggestion.text = _completion.Display; _next.SetEnabled(_completion.Selected != null); _use.SetEnabled(_completion.Selected != null);
+        _filter.SetText("Filter: " + _scroll.Filter); _latest.SetEnabled(!_scroll.AtLatest);
+        _status.text = _scroll.AnchorExpired ? "Earlier entry left history; showing oldest available." : _composer.Status;
+        _help.text = for_gamepad ? "Up/Down: scroll · Left/Right: actions · " + GameKeyTip.GetIcon(GameKey.Option1) + " Message · " + GameKeyTip.GetIcon(GameKey.Option2) + " Latest" :
+            "Wheel/drag: scroll · PgUp/PgDn · End: latest · Message Up/Down: recall";
+    }
+    private void Complete(bool apply)
+    {
+        if (!Current()) return;
+        var offered = _completion.Selected; _composer.Draft = _input.Value; _composer.Refresh(); RefreshControls();
+        if (apply && ReferenceEquals(offered, _completion.Selected) && _composer.ApplyCompletion(_completion))
+        { _input.Value = _composer.Draft; _input.MoveCaretToEnd(); }
+        else if (!apply && _composer.CanEdit) _completion.Next();
+        RefreshControls();
+    }
+    private void Rebuild()
+    {
+        _revision = _history.Revision;
+        var retained = new HashSet<JournalEntry>(_history.Entries);
+        foreach (var old in _heights.Keys.Where(entry => !retained.Contains(entry)).ToArray()) _heights.Remove(old);
+        _scroll.Refresh(_history.Entries, _layout.History.Height, entry =>
+        {
+            if (_heights.TryGetValue(entry, out var height)) return height;
+            _measure.text = entry.Text; _measure.ProcessText();
+            return _heights[entry] = Mathf.Max(_layout.Line * 2, _measure.printedSize.y) + _layout.Gap;
+        });
+        DrawRows();
+    }
+    private void Move(float delta) { if (!Current()) return; _scroll.Move(delta); DrawRows(); }
+    private void DrawRows()
+    {
+        var visible = _scroll.Rows.Where(row => row.Y + row.Height > _scroll.Offset && row.Y < _scroll.Offset + _scroll.Viewport).ToArray();
+        while (_pool.Count < visible.Length)
+        {
+            var time = Label(_viewport, "", 11); time.rawPivot = UIWidget.Pivot.TopRight; time.alignment = NGUIText.Alignment.Right;
+            time.color = Color.Lerp(time.color, Color.gray, 0.4f);
+            _pool.Add((time, Label(_viewport, "", 11)));
+        }
+        for (var index = 0; index < _pool.Count; index++)
+        {
+            var (time, body) = _pool[index]; var shown = index < visible.Length;
+            time.gameObject.SetActive(shown); body.gameObject.SetActive(shown); if (!shown) continue;
+            var row = visible[index]; var y = _layout.History.Height / 2 - row.Y + _scroll.Offset;
+            Place(body, new JournalRect(-_layout.History.Width / 2 + _layout.TimeWidth + _layout.Gap, y, _layout.BodyWidth, row.Height));
+            Place(time, new JournalRect(-_layout.History.Width / 2 + _layout.TimeWidth, y, _layout.TimeWidth, _layout.Line * 2));
+            body.text = row.Entry.Text; time.text = row.Entry.Time.ToLocalTime().ToString("yyyy-MM-dd\nHH:mm");
+        }
+        _empty.gameObject.SetActive(_scroll.Rows.Length == 0);
+        _sync = true;
+        try { _bar.gameObject.SetActive(_scroll.Maximum > 0); _bar.barSize = Mathf.Max(_scroll.VisibleFraction, Mathf.Min(1, _layout.Line * 1.5f / _scroll.Viewport)); _bar.Set(_scroll.Normalized, false); _bar.ForceUpdate(); }
+        finally { _sync = false; }
+    }
+    protected override bool OnPressedOption1() { if (Current()) _input.Input.isSelected = _composer.CanEdit; return true; }
+    protected override bool OnPressedOption2() { if (Current()) { _scroll.Latest(); DrawRows(); } return true; }
+    private bool NavigateAction(int direction)
+    {
+        var index = _actions.FindIndex(item => item.is_focused);
+        for (var count = 0; count < _actions.Count; count++)
+        { index = (index + direction + _actions.Count) % _actions.Count; if (_actions[index].active) { gamepad_controller.SetFocusedItem(_actions[index], false); break; } }
+        return true;
+    }
+    protected override bool OnPressedLeft() => NavigateAction(-1);
+    protected override bool OnPressedRight() => NavigateAction(1);
+    protected override bool OnPressedUp() => true;
+    protected override bool OnPressedDown() => true;
+    protected override bool OnPressedBack() { GUIElements.me.game_gui.Hide(); return true; }
+    protected override void OnRightClick() => GUIElements.me.game_gui.Hide();
+    public override void Hide(bool play_hide_sound = true)
+    {
+        _input.Input.isSelected = false; _composer?.Close(); _composer = null; _key = null; _input.Value = string.Empty;
+        _completion.Clear(); _scroll.Clear(); _heights.Clear(); if (_current == this) _current = null;
+        if (CanUseGameCallbacks) base.Hide(play_hide_sound);
+        else
+        {
+            gameObject.SetActive(false); BaseGUI.opened_windows.Remove(this);
+            Traverse.Create(this).Field("_is_shown").SetValue(false);
+            if (BaseGUI.active_gui == this) Traverse.Create(typeof(BaseGUI)).Field("_active_gui").SetValue(BaseGUI.opened_windows.LastOrDefault());
+            if (gamepad_controller != null) gamepad_controller.Disable();
+        }
+    }
+    private void OnDestroy() { if (_current == this) _current = null; }
+}

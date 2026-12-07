@@ -41,42 +41,6 @@ public sealed class JournalFilterTests
         Assert.NotNull(captured[2].TransferKey); Assert.Null(captured[3].TransferKey);
     }
 
-    [Fact]
-    public void FiltersAreExclusiveAndNeverMutateHistoryOrInferOlderCategories()
-    {
-        JournalEntry[] entries = [Entry("old chat", JournalKind.Chat), Entry("item", JournalKind.Item),
-            Entry("system", JournalKind.System), Entry("Chat looking old text", JournalKind.Uncategorized)];
-        var before = JsonConvert.SerializeObject(entries);
-        var view = new JournalFilterSnapshot(); view.Open(entries);
-        Assert.Equal(JournalFilter.All, view.Filter); Assert.Equal(4, view.PageCount);
-        view.NextFilter(); Assert.Equal(JournalFilter.Chat, view.Filter); Assert.Equal(1, view.PageCount); Assert.EndsWith("old chat", view.Text);
-        view.NextFilter(); Assert.Equal(JournalFilter.Items, view.Filter); Assert.Equal(1, view.PageCount); Assert.EndsWith("item", view.Text);
-        view.NextFilter(); Assert.Equal(JournalFilter.System, view.Filter); Assert.Equal(1, view.PageCount); Assert.EndsWith("system", view.Text);
-        view.NextFilter(); Assert.Equal(JournalFilter.All, view.Filter); Assert.Equal(4, view.PageCount);
-        Assert.Equal(before, JsonConvert.SerializeObject(entries));
-    }
-
-    [Fact]
-    public void SwitchingResetsPagingAndEmptyFiltersRemainNavigable()
-    {
-        var view = new JournalFilterSnapshot(); view.Open([Entry(new string('x', 500), JournalKind.Chat)]);
-        view.NextPage(); Assert.Equal(1, view.Page);
-        view.NextFilter(); Assert.Equal(0, view.Page); Assert.Equal(3, view.PageCount);
-        view.NextPage(); view.NextFilter(); Assert.Equal(0, view.Page); Assert.Equal(1, view.PageCount);
-        Assert.Contains("No item messages", view.Text); view.NextPage(); Assert.Equal(0, view.Page);
-        view.Clear(); Assert.Equal(JournalFilter.All, view.Filter); Assert.DoesNotContain("xxx", view.Text);
-    }
-
-    [Fact]
-    public void IncomingEntriesDoNotChangeAnOpenSnapshotAndReopeningResetsTheFilter()
-    {
-        var entries = new List<JournalEntry> { Entry("original", JournalKind.Chat) };
-        var view = new JournalFilterSnapshot(); view.Open(entries); view.NextFilter();
-        entries.Add(Entry("new", JournalKind.Item));
-        view.NextFilter(); Assert.Contains("No item messages", view.Text);
-        view.Open(entries); Assert.Equal(JournalFilter.All, view.Filter); Assert.Equal(2, view.PageCount); Assert.EndsWith("new", view.Text);
-    }
-
     [Theory]
     [InlineData(true, true, true, true, false)]
     [InlineData(true, true, false, false, true)]

@@ -39,7 +39,18 @@ internal sealed class NativeActionButton
         _label.pivot = UIWidget.Pivot.Center; _label.alignment = NGUIText.Alignment.Center;
         _root.SetActive(true);
     }
-    internal void SetEnabled(bool enabled) { _button.isEnabled = enabled; _collider.enabled = enabled; }
+    internal void SetEnabled(bool enabled)
+    {
+        _button.isEnabled = enabled; _collider.enabled = enabled;
+        var navigation = GameObject.GetComponent<GamepadNavigationItem>();
+        if (navigation != null) navigation.active = enabled;
+    }
+    internal void SetFocused(bool focused) => _button.SetState(focused ? UIButtonColor.State.Hover : UIButtonColor.State.Normal, false);
+    internal void SetAction(Action clicked)
+    {
+        _button.onClick.Clear();
+        _button.onClick.Add(new EventDelegate((EventDelegate.Callback)(() => clicked())));
+    }
     internal void SetText(string text) => _label.text = text;
     internal void Place(float x, float y, float width, float height)
     {
