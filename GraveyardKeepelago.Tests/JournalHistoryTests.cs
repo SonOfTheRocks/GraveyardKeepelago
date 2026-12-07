@@ -142,6 +142,36 @@ public sealed class JournalHistoryTests : IDisposable
     }
 
     [Fact]
+    public void CategoriesRoundTripWithoutChangingTheArchiveDuringFiltering()
+    {
+        var history = History(); history.Bind("seed", 0, 1);
+        history.Append([new JournalEntry { Text = "chat", Kind = JournalKind.Chat }, new JournalEntry { Text = "item", Kind = JournalKind.Item },
+            new JournalEntry { Text = "system", Kind = JournalKind.System }]);
+        var path = Path.Combine(_directory, history.Key + ".json"); var saved = File.ReadAllText(path);
+        var reload = History(); reload.Bind("seed", 0, 1);
+        Assert.Equal(new[] { JournalKind.Chat, JournalKind.Item, JournalKind.System }, reload.Entries.Select(entry => entry.Kind));
+        var view = new JournalFilterSnapshot(); view.Open(reload.Entries);
+        for (var i = 0; i < 4; i++) view.NextFilter();
+        Assert.Equal(saved, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void MissingCategoriesStayUncategorizedAndInvalidCategoriesPreserveTheArchive()
+    {
+        Directory.CreateDirectory(_directory);
+        var key = JournalHistory.IdentityKey("seed", 0, 1); var path = Path.Combine(_directory, key + ".json");
+        File.WriteAllText(path, JsonConvert.SerializeObject(new { Version = 1, Key = key, Entries = new[] { new { Text = "older entry" } } }));
+        var history = History(); history.Bind("seed", 0, 1);
+        Assert.Equal(JournalKind.Uncategorized, Assert.Single(history.Entries).Kind);
+        var view = new JournalFilterSnapshot(); view.Open(history.Entries); Assert.EndsWith("older entry", view.Text);
+        for (var i = 0; i < 3; i++) { view.NextFilter(); Assert.DoesNotContain("older entry", view.Text); }
+        var invalid = JsonConvert.SerializeObject(new { Version = 1, Key = key, Entries = new[] { new { Text = "bad", Kind = 99 } } });
+        File.WriteAllText(path, invalid); var warnings = new List<string>();
+        var rejected = History(warnings.Add); rejected.Bind("seed", 0, 1); rejected.Append([Entry("local")]);
+        Assert.Single(warnings); Assert.Equal(invalid, File.ReadAllText(path));
+    }
+
+    [Fact]
     public void SharedPauseEntriesInsertAfterThePreviousEntryAndBeforeOptions()
         => Assert.Equal(2, PauseMenuPlacement.ConnectionIndex(["OnPressedContinue", "Journal or Connection", "OnPressedOptions"]));
 

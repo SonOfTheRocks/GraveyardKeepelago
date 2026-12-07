@@ -54,6 +54,10 @@ At the end of a command, **Next suggestion** cycles matching commands or names;
 **Use suggestion** replaces the draft with the displayed canonical suggestion.
 Selections and edits in the middle are left alone. Tab keeps its normal focus
 navigation. Choosing a suggestion never sends it; select **Send** separately.
+The **Filter** button cycles **All → Chat → Items → System** within the open
+snapshot. Switching filters resets the page and keeps the message draft.
+Hints and command replies appear under System. Entries without a recorded
+category remain visible under All. Reopening starts with All again.
 
 ## Building from source
 
