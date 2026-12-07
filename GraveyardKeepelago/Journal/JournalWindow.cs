@@ -12,8 +12,7 @@ internal sealed class JournalWindow : IDisposable
     private InGameMenuGUI _menu;
     private DialogGUI _dialog;
     private ModalBackgroundLease _background;
-    private string[] _pages;
-    private int _page;
+    private readonly JournalFilterSnapshot _view = new();
     private string _key, _header;
     private bool _open, _encoding;
     private UILabel.Overflow _overflow;
@@ -23,6 +22,7 @@ internal sealed class JournalWindow : IDisposable
     private NativeTextInput _input;
     private NativeActionButton _send;
     private NativeActionButton _complete, _nextSuggestion;
+    private NativeActionButton _filter;
     private readonly JournalCompletionState _completion = new();
     internal JournalWindow(JournalHistory history, Action<string> warning, Func<JournalComposer> createComposer)
     { _history = history; _warning = warning; _createComposer = createComposer; }
@@ -50,7 +50,7 @@ internal sealed class JournalWindow : IDisposable
     private void Open()
     {
         if (_history.Key == null) return;
-        _key = _history.Key; _pages = JournalPages.Create(_history.Entries); _page = 0;
+        _key = _history.Key; _view.Open(_history.Entries);
         _composer = _createComposer();
         Show();
     }
@@ -71,6 +71,7 @@ internal sealed class JournalWindow : IDisposable
                 _send = _form.AddActionButton("Send", () => Send(composer));
                 _nextSuggestion = _form.AddActionButton("Next suggestion", () => Complete(composer, false));
                 _complete = _form.AddActionButton("Use suggestion", () => Complete(composer, true));
+                _filter = _form.AddActionButton("Filter: All", () => ChangeFilter(composer));
             }
             _composer.Refresh();
             _input.Value = _composer.Draft;
@@ -82,23 +83,33 @@ internal sealed class JournalWindow : IDisposable
                 _background = new ModalBackgroundLease(() => menu.gameObject.SetActive(false),
                     () => { if (menu != null && menu.is_shown) menu.gameObject.SetActive(true); });
             _open = true;
-            _header = $"Archipelago journal · {_page + 1}/{_pages.Length}";
+            _header = _view.Header;
             dialog.Open(" ", "Next page", Next, "Close", DiscardDraft, Restore,
                 text2: "Newest first. Next page cycles through the history.", text3: _header);
             // Bypass localization and rich-text processing for all network text.
             dialog.label_1.supportEncoding = false;
             dialog.label_1.overflowMethod = UILabel.Overflow.ResizeHeight;
             RenderText();
-            dialog.GetComponentInChildren<DialogButtonsGUI>(true).SetEnabled(_pages.Length > 1, true);
+            dialog.GetComponentInChildren<DialogButtonsGUI>(true).SetEnabled(_view.PageCount > 1, true);
             dialog.table.Reposition(); dialog.UpdateAllAnchors();
+            _filter.SetText("Filter: " + _view.Filter);
             _send.SetEnabled(_composer.CanSend); _form.Show();
         }
         catch (Exception) { Close(); _warning("AP journal window unavailable."); }
     }
     private void Next()
     {
-        _page = (_page + 1) % _pages.Length;
+        _view.NextPage();
         Show();
+    }
+    private void ChangeFilter(JournalComposer expected)
+    {
+        if (!_open || !ReferenceEquals(_composer, expected) || _history.Key != _key) return;
+        _view.NextFilter(); _header = _view.Header;
+        _dialog.label_3.text = _header; _filter.SetText("Filter: " + _view.Filter);
+        _dialog.GetComponentInChildren<DialogButtonsGUI>(true).SetEnabled(_view.PageCount > 1, true);
+        RenderText();
+        _dialog.table.Reposition(); _dialog.UpdateAllAnchors();
     }
     private void Send(JournalComposer expected)
     {
@@ -109,7 +120,7 @@ internal sealed class JournalWindow : IDisposable
     }
     private void RenderText()
     {
-        var text = new string('\n', _form.ReservedLineCount) + _composer.Status + "\n" + _completion.Display + "\n\n" + _pages[_page];
+        var text = new string('\n', _form.ReservedLineCount) + _composer.Status + "\n" + _completion.Display + "\n\n" + _view.Text;
         if (_dialog.label_1.text == text) return;
         _dialog.label_1.text = text;
         _dialog.table.Reposition(); _dialog.UpdateAllAnchors();
@@ -161,6 +172,7 @@ internal sealed class JournalWindow : IDisposable
         _composer?.Close(); _composer = null;
         _form?.Dispose(); _form = null; _input = null; _send = null;
         _complete = _nextSuggestion = null; _completion.Clear();
+        _filter = null; _view.Clear();
     }
     public void Dispose() { Close(); _entry?.Dispose(); _entry = null; }
 }

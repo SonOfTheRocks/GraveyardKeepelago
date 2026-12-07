@@ -6,11 +6,14 @@ using Archipelago.MultiClient.Net.MessageLog.Messages;
 
 namespace GraveyardKeepelago.Journal;
 
+internal enum JournalKind { Uncategorized, Chat, Item, System }
+
 internal sealed class JournalEntry
 {
     public DateTimeOffset Time { get; set; }
     public string Text { get; set; }
     public string TransferKey { get; set; }
+    public JournalKind Kind { get; set; }
 }
 
 // One subscription per actual network session. Network callbacks never touch Unity or storage.
@@ -36,11 +39,13 @@ internal sealed class JournalInbox : IDisposable
             var transfer = message as ItemSendLogMessage;
             var key = transfer != null && !(message is HintItemSendLogMessage) && !(message is ItemCheatLogMessage) && transfer.Item.LocationId >= 0
                 ? $"{transfer.Sender.Team}:{transfer.Sender.Slot}:{transfer.Receiver.Slot}:{transfer.Item.LocationId}:{transfer.Item.ItemId}" : null;
-            Capture(string.Concat(message.Parts.Take(256).Select(part => part.Text)), key);
+            Capture(string.Concat(message.Parts.Take(256).Select(part => part.Text)), key, Classify(message));
         }
         catch (Exception) { /* A malformed presentation message must not interrupt the network receiver. */ }
     }
-    internal void Capture(string text, string transferKey = null)
+    internal static JournalKind Classify(LogMessage message) => message is ChatLogMessage || message is ServerChatLogMessage
+        ? JournalKind.Chat : message is ItemSendLogMessage && !(message is HintItemSendLogMessage) ? JournalKind.Item : JournalKind.System;
+    internal void Capture(string text, string transferKey = null, JournalKind kind = JournalKind.Uncategorized)
     {
         lock (_gate)
         {
@@ -52,7 +57,7 @@ internal sealed class JournalInbox : IDisposable
                 text = text.Substring(0, length);
             }
             if (_pending.Count == Limit) _pending.Dequeue();
-            _pending.Enqueue(new JournalEntry { Time = DateTimeOffset.UtcNow, Text = text, TransferKey = transferKey });
+            _pending.Enqueue(new JournalEntry { Time = DateTimeOffset.UtcNow, Text = text, TransferKey = transferKey, Kind = kind });
         }
     }
     internal JournalEntry[] Drain()

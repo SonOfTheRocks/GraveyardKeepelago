@@ -35,7 +35,8 @@ internal sealed class JournalHistory
             if (new FileInfo(path).Length > 4 * 1024 * 1024) throw new InvalidDataException();
             var document = JsonConvert.DeserializeObject<Document>(File.ReadAllText(path));
             if (document?.Version != 1 || document.Key != key || document.Entries == null || document.Entries.Count > JournalInbox.Limit ||
-                document.Entries.Any(entry => entry?.Text == null || entry.Text.Length > JournalInbox.TextLimit || entry.TransferKey?.Length > 128)) throw new InvalidDataException();
+                document.Entries.Any(entry => entry?.Text == null || entry.Text.Length > JournalInbox.TextLimit || entry.TransferKey?.Length > 128 ||
+                    !Enum.IsDefined(typeof(JournalKind), entry.Kind))) throw new InvalidDataException();
             _entries.AddRange(document.Entries);
         }
         catch (Exception) { _canSave = false; _warning("AP journal could not be loaded; keeping the existing file unchanged."); }

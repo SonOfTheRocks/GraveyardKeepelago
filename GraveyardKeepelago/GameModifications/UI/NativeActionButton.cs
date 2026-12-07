@@ -40,6 +40,7 @@ internal sealed class NativeActionButton
         _root.SetActive(true);
     }
     internal void SetEnabled(bool enabled) { _button.isEnabled = enabled; _collider.enabled = enabled; }
+    internal void SetText(string text) => _label.text = text;
     internal void Place(float x, float y, float width, float height)
     {
         _root.transform.localPosition = new Vector3(x, y, 0);

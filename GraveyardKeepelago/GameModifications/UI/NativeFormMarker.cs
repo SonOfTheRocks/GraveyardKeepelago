@@ -11,9 +11,16 @@ internal static class NativeFormKeyboardFocusPatch
 {
     private static bool Prefix(DialogButtonsGUI __instance)
     {
-        var selected = UIInput.selection?.gameObject ?? UICamera.selectedObject;
+        var input = UIInput.selection;
+        var selected = input?.gameObject ?? UICamera.selectedObject;
         var form = selected?.GetComponentInParent<NativeFormMarker>();
-        return !ShouldBlock(form != null, __instance.GetComponentInParent<DialogGUI>() == GUIElements.me?.dialog);
+        var current = __instance.GetComponentInParent<DialogGUI>() == GUIElements.me?.dialog;
+        if (BlockUpdate(form != null, current, input != null)) return false;
+        // A selected form button handles Select through NGUI, but Back must still close the dialog.
+        if (ClearSelect(form != null, current, input != null)) LazyInput.ClearKeyDown(GameKey.Select);
+        return true;
     }
     internal static bool ShouldBlock(bool selectedNativeForm, bool currentDialog) => selectedNativeForm && currentDialog;
+    internal static bool BlockUpdate(bool form, bool current, bool editing) => ShouldBlock(form, current) && editing;
+    internal static bool ClearSelect(bool form, bool current, bool editing) => ShouldBlock(form, current) && !editing;
 }

@@ -53,16 +53,40 @@ snapshot newest first, splits long/multiline messages into bounded pages, and cy
 with Next page. Network text bypasses localization and NGUI rich-text parsing.
 Closing restores label settings and the native pause-menu background. Menu entry
 navigation follows the actual preceding entry, so Connection and Journal coexist.
-Filters and richer scrolling are separate work. Native mouse,
+Richer scrolling is separate work. Native mouse,
 gamepad, layout and menu transitions are not exercised by the unit tests.
+
+## Journal filters
+
+Message capture records a category from the SDK message type: ChatLogMessage and
+ServerChatLogMessage are Chat, ItemSendLogMessage transfers/cheats are Items, and
+other messages, including hints and command replies, are System. Text is never
+parsed to guess a category. The category is persisted and validated with the
+archive. Records without it remain Uncategorized and appear only under All;
+unsupported category values preserve the archive through the existing load-error
+path. No slot or shared-data version changes are involved.
+
+The native Filter button cycles All, Chat, Items and System. A private snapshot
+keeps the existing newest-first ordering and bounded page splitting. Switching
+filters resets pagination, shows an explicit empty-state page where needed, and
+does not touch the archived history, draft, completion or sender. Reopening resets
+to All and takes a fresh snapshot. Closing clears the snapshot. Offline reading
+retains the same bound-save behavior, and stale callbacks cannot filter a different
+composer or journal identity. On a focused form button the native dialog keeps
+Back/Close available while its competing Select action is cleared; text editing
+retains the full shortcut guard. Tests cover typed capture, hint classification,
+exclusive filtering, paging, snapshot isolation, category roundtrips and missing/
+invalid category metadata. Native layout and mouse/gamepad interaction remain
+untested.
 
 ## Journal message input
 
 The reader reuses `NativeModalForm`/`NativeTextInput` and a cloned native action
 button for explicit Send. Paging and Close retain their native dialog buttons.
 Enter ends editing and clears the native Select key; it does not send. Focus on
-the input or form button suppresses the underlying dialog shortcut, preventing
-the same key from also paging. Existing game-shortcut guards remain in effect.
+the input suppresses native dialog shortcuts; a focused form button suppresses
+the competing Select action while preserving Back/Close. This prevents a key from
+also paging. Existing game-shortcut guards remain in effect.
 
 Each composer captures the exact receiver, session, item manager, save object and
 journal identity. Readiness is checked on refresh and immediately before calling
