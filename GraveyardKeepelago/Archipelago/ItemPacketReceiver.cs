@@ -20,6 +20,7 @@ internal sealed class ItemPacketReceiver : IDisposable
     public IReadOnlyList<NetworkItem> History => _history.Snapshot;
     public bool IsSessionValidated => _sessionValidated && !_disposed;
     internal JournalInbox Journal { get; }
+    internal JournalInputHistory SentInputs { get; } = new();
 
     // Called on the game thread. Packets may be buffered before native DLC
     // validation, but they must not be delivered during that handoff.
@@ -51,6 +52,7 @@ internal sealed class ItemPacketReceiver : IDisposable
     {
         _disposed = true;
         Journal.Dispose();
+        SentInputs.Clear();
         Session.Socket.PacketReceived -= Receive;
     }
 

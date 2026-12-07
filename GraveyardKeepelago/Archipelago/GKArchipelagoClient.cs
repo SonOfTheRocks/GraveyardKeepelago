@@ -204,7 +204,8 @@ namespace GraveyardKeepelago.Archipelago
             var completion = Current() ? JournalCompletion.ForSlot(
                 ClientContractLoader.LoadDefault(), receiver.Slot.DLCs.IsContentEnabled,
                 session.Locations.AllLocations.Select(id => session.Locations.GetLocationNameFromId(id, GameName))) : null;
-            return new JournalComposer(Current, text => session.Say(text), completion);
+            if (Current()) receiver.SentInputs.Bind(save);
+            return new JournalComposer(Current, text => session.Say(text), completion, receiver?.SentInputs);
         }
 
         internal void BindSaveChecks(GameSave save, bool newSave)
@@ -271,6 +272,7 @@ namespace GraveyardKeepelago.Archipelago
 
         internal void ClearSaveChecks()
         {
+            _itemPackets?.SentInputs.Clear();
             Journal.Leave();
             QuestFlowChecks.Clear();
             _locationTriggers = null;

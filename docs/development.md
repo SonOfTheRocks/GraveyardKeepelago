@@ -114,6 +114,23 @@ text or retrying. Check history, then reopen before a deliberate retry. Tests us
 strict session mocks and cover scope changes, late validation failure, reentrancy,
 payload validation, failures and the form/dialog focus decision.
 
+## Journal input history
+
+The focused journal input intercepts unmodified Up/Down in native UIInput.ProcessEvent
+before native caret movement. Other inputs, modified arrows, other keys and key-up
+events retain native behavior. The existing dialog/game shortcut guards still apply.
+Recall uses the current composer's binding guard and never sends. Only successful
+Say returns enter the bounded 100-line input history, with exact whitespace preserved
+and consecutive duplicates suppressed. Failed, uncertain or rejected submissions and
+unsent drafts are excluded. Down restores the pre-recall draft; editing a recalled
+line creates a new draft for subsequent navigation.
+
+The receiver owns this memory-only history. Reopening resets navigation and drafts
+but retains submitted lines for the same save object. Binding a different save,
+clearing save checks or disposing the receiver clears it. Tests cover recall, exact
+payloads, edits, capacity, failures, scope changes and keyboard routing decisions.
+Physical keyboard/focus behavior still requires native runtime verification.
+
 ## Journal completion
 
 The composer snapshots enabled shared item names and the validated session's

@@ -8,14 +8,25 @@ internal sealed class JournalComposer
     internal const int Limit = 500;
     private readonly Func<bool> _current;
     private readonly Action<string> _send;
+    private readonly JournalInputHistory _history;
     private bool _invalid, _busy, _uncertain;
     internal JournalCompletion Completion { get; }
     internal string Draft { get; set; } = string.Empty;
     internal string Status { get; private set; } = "Select Send to submit a message. Enter only ends editing.";
     internal bool CanSend => !_invalid && !_busy && !_uncertain && Valid(Draft);
     internal bool CanEdit => !_invalid && !_busy && !_uncertain;
-    internal JournalComposer(Func<bool> current, Action<string> send, JournalCompletion completion = null)
-    { _current = current; _send = send; Completion = completion ?? new JournalCompletion(null, null); }
+    internal JournalComposer(Func<bool> current, Action<string> send, JournalCompletion completion = null, JournalInputHistory history = null)
+    {
+        _current = current; _send = send; Completion = completion ?? new JournalCompletion(null, null);
+        _history = history ?? new JournalInputHistory(); _history.Reset();
+    }
+    internal bool Recall(int direction)
+    {
+        Refresh();
+        if (!CanEdit) return false;
+        Draft = _history.Move(direction, Draft);
+        return true;
+    }
     internal bool ApplyCompletion(JournalCompletionState state)
     {
         Refresh();
@@ -45,8 +56,10 @@ internal sealed class JournalComposer
             Refresh();
             if (_invalid) return false;
             _send(text);
+            Refresh();
+            if (!_invalid) _history.Record(text);
             Draft = string.Empty;
-            Status = "Message submitted. Server responses are added to the journal.";
+            if (!_invalid) Status = "Message submitted. Server responses are added to the journal.";
             return true;
         }
         catch (Exception)
@@ -57,5 +70,5 @@ internal sealed class JournalComposer
         }
         finally { _busy = false; }
     }
-    internal void Close() { Draft = string.Empty; _invalid = true; }
+    internal void Close() { Draft = string.Empty; _invalid = true; _history.Reset(); }
 }
