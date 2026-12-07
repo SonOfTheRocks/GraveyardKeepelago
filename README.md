@@ -41,21 +41,25 @@ Known Graveyard Keeper rewards use native game icons; other games and unavailabl
 icons use the AP icon. Progressive rewards use their first stage as a fixed symbol.
 
 Open **Journal** from the pause menu to read received chat, item and system
-messages. The newest messages appear first; **Next page** cycles through a snapshot
-of the history and **Close** returns to the menu. Reopen to include newer messages.
+messages. The newest page follows incoming messages automatically; **Next page**
+cycles through older pages and **Close** returns to the menu. Older pages keep
+their message and text position as new messages arrive. **Latest** returns to
+the newest page. If a message leaves the retained history, the reader shows the
+oldest available page with a notice.
 The latest 200 messages are stored per seed/team/slot in
 `BepInEx/config/GraveyardKeepelago/Journal`.
 Type a single-line message (up to 500 characters) and select **Send** to submit it.
 Enter only ends editing. The same field accepts explicitly typed AP commands.
 Unsent drafts are not stored and are discarded on close or connection/save changes.
-Reopen the journal to see new server responses. If delivery is uncertain, check
-the history before retrying; messages are never retried automatically.
+Server responses appear in the open journal. If delivery is uncertain, check
+the history, then reopen before retrying; messages are never retried automatically.
 At the end of a command, **Next suggestion** cycles matching commands or names;
 **Use suggestion** replaces the draft with the displayed canonical suggestion.
 Selections and edits in the middle are left alone. Tab keeps its normal focus
 navigation. Choosing a suggestion never sends it; select **Send** separately.
 The **Filter** button cycles **All → Chat → Items → System** within the open
-snapshot. Switching filters resets the page and keeps the message draft.
+history. Incoming messages retain the selected filter and draft. Switching filters
+resets the page and keeps the message draft.
 Hints and command replies appear under System. Entries without a recorded
 category remain visible under All. Reopening starts with All again.
 

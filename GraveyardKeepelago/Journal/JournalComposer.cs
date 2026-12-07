@@ -46,13 +46,13 @@ internal sealed class JournalComposer
             if (_invalid) return false;
             _send(text);
             Draft = string.Empty;
-            Status = "Message submitted. Reopen the journal for the server's response.";
+            Status = "Message submitted. Server responses are added to the journal.";
             return true;
         }
         catch (Exception)
         {
             _uncertain = true;
-            Status = "Delivery uncertain. Reopen and check the history before retrying.";
+            Status = "Delivery uncertain. Check history, then reopen to retry.";
             return false;
         }
         finally { _busy = false; }
