@@ -76,6 +76,7 @@ internal sealed class JournalWindow : IDisposable
                 _input.Input.characterLimit = JournalComposer.Limit;
                 _input.Input.selectAllTextOnFocus = false;
                 var composer = _composer;
+                _input.GameObject.AddComponent<JournalHistoryInput>().Move = direction => Recall(composer, direction);
                 _send = _form.AddActionButton("Send", () => Send(composer));
                 _nextSuggestion = _form.AddActionButton("Next suggestion", () => Complete(composer, false));
                 _complete = _form.AddActionButton("Use suggestion", () => Complete(composer, true));
@@ -94,7 +95,7 @@ internal sealed class JournalWindow : IDisposable
             _open = true;
             _header = _view.Header;
             dialog.Open(" ", "Next page", Next, "Close", DiscardDraft, Restore,
-                text2: "Newest first. Older pages keep their position; Latest returns to new messages.", text3: _header);
+                text2: "Newest first. Latest returns to new messages. In Message: Up/Down recalls sent text.", text3: _header);
             // Bypass localization and rich-text processing for all network text.
             dialog.label_1.supportEncoding = false;
             dialog.label_1.overflowMethod = UILabel.Overflow.ResizeHeight;
@@ -136,6 +137,14 @@ internal sealed class JournalWindow : IDisposable
         if (!_open || !ReferenceEquals(_composer, expected) || _input == null) return;
         _composer.Draft = _input.Value;
         _composer.Send(); _input.Value = _composer.Draft;
+        _send.SetEnabled(_composer.CanSend); RenderText();
+    }
+    private void Recall(JournalComposer expected, int direction)
+    {
+        if (!_open || !ReferenceEquals(_composer, expected) || _history.Key != _key) return;
+        _composer.Draft = _input.Value;
+        _composer.Recall(direction); _input.Value = _composer.Draft;
+        _input.MoveCaretToEnd(); UpdateCompletion();
         _send.SetEnabled(_composer.CanSend); RenderText();
     }
     private void RenderText()

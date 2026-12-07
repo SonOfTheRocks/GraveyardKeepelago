@@ -133,6 +133,7 @@ public sealed class ItemPacketReceiverTests
     public void UnsubscribesOnDisconnectAndDoesNotRequestAnAlreadySeenInitialBatch()
     {
         using var receiver = CreateReceiver();
+        receiver.SentInputs.Bind(new object()); receiver.SentInputs.Record("submitted text");
         Receive(new ReceivedItemsPacket { Index = 0, Items = [Item(1)] });
         receiver.RequestInitialHistory();
         _socket.Verify(socket => socket.SendPacket(It.IsAny<SyncPacket>()), Times.Never);
@@ -144,6 +145,9 @@ public sealed class ItemPacketReceiverTests
         Assert.Equal(2, second.Count);
 
         receiver.Dispose();
+        Assert.Equal(0, receiver.SentInputs.Count);
+        using var replacement = CreateReceiver();
+        Assert.Equal(0, replacement.SentInputs.Count);
         Receive(new ReceivedItemsPacket { Index = 2, Items = [Item(3)] });
         Assert.Same(second, receiver.History);
     }

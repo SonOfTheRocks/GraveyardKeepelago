@@ -50,6 +50,10 @@ The latest 200 messages are stored per seed/team/slot in
 `BepInEx/config/GraveyardKeepelago/Journal`.
 Type a single-line message (up to 500 characters) and select **Send** to submit it.
 Enter only ends editing. The same field accepts explicitly typed AP commands.
+While editing Message, **Up/Down** recalls successfully submitted text and restores
+the unfinished draft. Recalled text is sent only by selecting **Send**. The last
+100 distinct consecutive submissions stay in memory across journal reopening;
+disconnecting or leaving/changing the save clears them. They are never stored on disk.
 Unsent drafts are not stored and are discarded on close or connection/save changes.
 Server responses appear in the open journal. If delivery is uncertain, check
 the history, then reopen before retrying; messages are never retried automatically.
