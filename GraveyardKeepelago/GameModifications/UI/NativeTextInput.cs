@@ -1,4 +1,5 @@
 using System;
+using HarmonyLib;
 using UnityEngine;
 
 namespace GraveyardKeepelago.GameModifications.UI;
@@ -56,6 +57,22 @@ internal sealed class NativeTextInput
     }
 
     public string Value { get => Input.value; set => Input.Set(value ?? string.Empty, false); }
+
+    // UIInput's public getters report the text end after a completion button takes focus.
+    // The native fields retain the real caret/selection through OnDeselectEvent.
+    internal (int Cursor, int Start, int End) ReadSelection()
+    {
+        var state = Traverse.Create(Input);
+        var start = state.Field("mSelectionStart").GetValue<int>();
+        var end = state.Field("mSelectionEnd").GetValue<int>();
+        return (end, start, end);
+    }
+    internal void MoveCaretToEnd()
+    {
+        var state = Traverse.Create(Input);
+        state.Field("mSelectionStart").SetValue(Value.Length);
+        state.Field("mSelectionEnd").SetValue(Value.Length);
+    }
 
     public void SetEditable(bool editable)
     {

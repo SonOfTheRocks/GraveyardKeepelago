@@ -53,7 +53,7 @@ snapshot newest first, splits long/multiline messages into bounded pages, and cy
 with Next page. Network text bypasses localization and NGUI rich-text parsing.
 Closing restores label settings and the native pause-menu background. Menu entry
 navigation follows the actual preceding entry, so Connection and Journal coexist.
-Filters, completion and richer scrolling are separate work. Native mouse,
+Filters and richer scrolling are separate work. Native mouse,
 gamepad, layout and menu transitions are not exercised by the unit tests.
 
 ## Journal message input
@@ -79,6 +79,32 @@ A send exception is treated as uncertain delivery without exposing exception
 text or retrying. Reopen and check history before a deliberate retry. Tests use
 strict session mocks and cover scope changes, late validation failure, reentrancy,
 payload validation, failures and the form/dialog focus decision.
+
+## Journal completion
+
+The composer snapshots enabled shared item names and the validated session's
+active location names. Commands follow this checkout's MultiServer
+ClientMessageProcessor: item arguments for `!hint`/`!getitem`, location arguments
+for `!hint_location`/`!missing`/`!checked`. Other parameters remain free text.
+Prefix matches precede substring, ordered word-gap and single-typo matches.
+Suggestions preserve exact canonical spelling and Latin accents; control-bearing
+and oversized names cannot become drafts.
+
+Next suggestion cycles the matching list and Use suggestion explicitly replaces
+the draft. No shortcut or automatic send is added; Tab remains focus navigation.
+The current candidate and description appear as literal text in the native reader.
+Only a collapsed caret at the text end allows a replacement. Because NGUI's public
+selection getters return the text end after focus loss, NativeTextInput reads its
+preserved native selection fields when a completion button is selected. Choosing
+a suggestion moves the caret to the new end.
+
+Cached results belong to a specific completion source and draft/caret snapshot.
+Callbacks revalidate the composer, draft, source and displayed candidate before
+applying. Scope loss clears suggestions and the draft; an invalidated composer
+cannot retain text from a late UI update. No suggestion issues a network request,
+publishes a hint or sends text. Tests cover matching, all DLC settings, namespace
+isolation, selections, stale sources/drafts and no-send behavior. Native caret,
+focus, button layout and Harmony wiring remain untested.
 
 ## Technology tree reward previews
 
