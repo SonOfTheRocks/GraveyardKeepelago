@@ -1,0 +1,140 @@
+using GraveyardKeepelago.Journal;
+using GraveyardKeepelago.GameModifications.UI;
+
+namespace GraveyardKeepelago.Tests;
+
+public sealed class JournalScrollTests
+{
+    private static JournalEntry Entry(string text, JournalKind kind = JournalKind.Chat) => new() { Text = text, Kind = kind };
+    private static JournalEntry[] Entries(int count) => Enumerable.Range(0, count).Select(index => Entry("message " + index)).ToArray();
+    private static void Refresh(JournalScrollView view, IEnumerable<JournalEntry> entries, float viewport = 30, float row = 10)
+        => view.Refresh(entries, viewport, _ => row);
+
+    [Fact]
+    public void LatestFollowsNewMessagesAndOlderReadingDoesNotJump()
+    {
+        var entries = Entries(10).ToList(); var view = new JournalScrollView();
+        Refresh(view, entries); Assert.Equal(70, view.Offset); Assert.True(view.AtLatest);
+        entries.Add(Entry("fresh")); Refresh(view, entries); Assert.Equal(80, view.Offset);
+        view.Move(-25); entries.Add(Entry("newer")); Refresh(view, entries);
+        Assert.Equal(55, view.Offset); Assert.False(view.AtLatest);
+        view.Latest(); Assert.Equal(90, view.Offset); Assert.True(view.AtLatest);
+    }
+
+    [Fact]
+    public void RetentionAnchorsExactEntryAndOffsetEvenForIdenticalText()
+    {
+        var entries = Enumerable.Range(0, 200).Select(_ => Entry("same")).ToList();
+        var view = new JournalScrollView(); Refresh(view, entries); view.Move(-1965);
+        Assert.Equal(5, view.Offset);
+        var surviving = entries[1]; view.Move(10);
+        entries.RemoveAt(0); entries.Add(Entry("same")); Refresh(view, entries);
+        Assert.Equal(200, view.Rows.Length); Assert.Same(surviving, view.Rows[0].Entry);
+        Assert.Equal(5, view.Offset); Assert.False(view.AnchorExpired);
+        entries.RemoveAt(0); entries.Add(Entry("same")); Refresh(view, entries);
+        Assert.Equal(0, view.Offset); Assert.True(view.AnchorExpired);
+        view.Latest(); Assert.False(view.AnchorExpired);
+    }
+
+    [Fact]
+    public void ReflowRetainsRelativePositionWithinLongMessage()
+    {
+        var entries = Entries(4); var view = new JournalScrollView();
+        Refresh(view, entries, 50, 100); view.Move(-200); Assert.Equal(150, view.Offset);
+        Refresh(view, entries, 60, 200); Assert.Equal(300, view.Offset);
+        Assert.Same(entries[1], view.Rows[1].Entry);
+    }
+
+    [Fact]
+    public void FiltersAreExclusiveRetainOrderingAndDoNotInferUncategorizedText()
+    {
+        JournalEntry[] entries = [Entry("chat"), Entry("item", JournalKind.Item), Entry("system", JournalKind.System), Entry("chat looking", JournalKind.Uncategorized)];
+        var view = new JournalScrollView(); Refresh(view, entries);
+        Assert.Equal(entries, view.Rows.Select(row => row.Entry));
+        view.NextFilter(); Refresh(view, entries); Assert.Equal("chat", Assert.Single(view.Rows).Entry.Text);
+        view.NextFilter(); Refresh(view, entries); Assert.Equal("item", Assert.Single(view.Rows).Entry.Text);
+        view.NextFilter(); Refresh(view, entries); Assert.Equal("system", Assert.Single(view.Rows).Entry.Text);
+        view.NextFilter(); Refresh(view, entries); Assert.Equal(4, view.Rows.Length);
+    }
+
+    [Fact]
+    public void EmptyFilterCanReceiveMessagesAndExcludedMessagesCannotMoveReading()
+    {
+        var entries = Entries(10).ToList(); var view = new JournalScrollView();
+        view.NextFilter(); Refresh(view, entries); view.Move(-35);
+        entries.Add(Entry("excluded", JournalKind.Item)); Refresh(view, entries); Assert.Equal(35, view.Offset);
+        view.NextFilter(); Refresh(view, entries); Assert.Equal("excluded", Assert.Single(view.Rows).Entry.Text);
+        view.NextFilter(); Refresh(view, entries); Assert.Empty(view.Rows); Assert.True(view.AtLatest); Assert.Equal(1, view.VisibleFraction);
+        entries.Add(Entry("received", JournalKind.System)); Refresh(view, entries); Assert.Single(view.Rows);
+        view.Open(); Refresh(view, entries); Assert.Equal(JournalFilter.All, view.Filter); Assert.True(view.AtLatest);
+        view.Clear(); Assert.Empty(view.Rows); Assert.Equal(0, view.Offset);
+    }
+
+    [Fact]
+    public void WheelDragKeysAndScrollbarShareBoundedPixelPosition()
+    {
+        var view = new JournalScrollView(); Refresh(view, Entries(10));
+        view.SetNormalized(0.5f); Assert.Equal(35, view.Offset); Assert.Equal(0.5f, view.Normalized);
+        Assert.Equal(0.3f, view.VisibleFraction);
+        view.Move(-1000); Assert.Equal(0, view.Offset);
+        view.Move(1000); Assert.Equal(70, view.Offset);
+        view.SetNormalized(-1); Assert.Equal(0, view.Offset);
+        view.SetNormalized(2); Assert.Equal(70, view.Offset);
+        Refresh(view, Entries(1)); Assert.Equal(0, view.Maximum); Assert.Equal(1, view.VisibleFraction);
+    }
+
+    [Fact]
+    public void MeasuringPreservesWholeLiteralTextAndSurrogates()
+    {
+        var text = "[FF0000]Crème\n" + new string('x', 2048) + "😀";
+        var entry = Entry(text); var view = new JournalScrollView(); var measured = "";
+        view.Refresh([entry], 20, value => { measured = value.Text; return 100; });
+        Assert.Equal(text, measured); Assert.Equal(text, Assert.Single(view.Rows).Entry.Text);
+    }
+
+    [Theory]
+    [InlineData(1200, 800, 24, 140)] [InlineData(1000, 650, 20, 120)] [InlineData(900, 600, 18, 110)]
+    public void LayoutSeparatesHistoryTimeScrollbarAndFooter(float width, float height, float line, float time)
+    {
+        var layout = new JournalScrollLayout(width, height, line, time);
+        Assert.True(layout.Filter.Bottom > layout.History.Top);
+        Assert.True(layout.History.Bottom > layout.Status.Top);
+        Assert.True(layout.Status.Bottom > layout.Suggestion.Top);
+        Assert.True(layout.Suggestion.Bottom > layout.Next.Top);
+        Assert.True(layout.Next.Bottom > layout.Input.Top);
+        Assert.True(layout.Input.Bottom > layout.Help.Top);
+        Assert.True(layout.History.X + layout.History.Width < layout.Scrollbar.X);
+        Assert.Equal(layout.History.Height, layout.Scrollbar.Height);
+        Assert.Equal(layout.History.Width, layout.TimeWidth + layout.Gap + layout.BodyWidth);
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(-1)] [InlineData(float.NaN)] [InlineData(float.PositiveInfinity)]
+    public void InvalidViewportAndMeasuredHeightsFailExplicitly(float invalid)
+    {
+        var view = new JournalScrollView();
+        Assert.Throws<ArgumentOutOfRangeException>(() => Refresh(view, Entries(1), invalid));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Refresh(view, Entries(1), row: invalid));
+    }
+
+    [Fact]
+    public void SmallViewportFitsAsAUnitWithoutOverlappingControls()
+    {
+        var factor = JournalScrollLayout.FitScale(600, 300, 24);
+        Assert.True(factor > 0 && factor < 1);
+        var layout = new JournalScrollLayout(600 / factor, 300 / factor, 24, 140);
+        Assert.True(layout.History.Height >= 72);
+        Assert.True(layout.History.Bottom > layout.Status.Top);
+        Assert.Equal(1, JournalScrollLayout.FitScale(1200, 800, 24));
+    }
+
+    [Fact]
+    public void TabOrderPreservesAllNativeTabsAndRejectsDuplicateOrMissingAnchor()
+    {
+        var original = new[] { "Inventory", "Techs", "NPCs", "Map", "extra" };
+        Assert.Equal(new[] { "Inventory", "Techs", "NPCs", "Map", "Journal", "extra" }, JournalTabOrder.InsertAfter(original, "Map", "Journal"));
+        Assert.Equal(5, original.Length);
+        Assert.Throws<InvalidOperationException>(() => JournalTabOrder.InsertAfter(original, "missing", "Journal"));
+        Assert.Throws<InvalidOperationException>(() => JournalTabOrder.InsertAfter(original, "Map", "extra"));
+    }
+}

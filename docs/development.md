@@ -48,13 +48,29 @@ Atomic replacement protects completed files. Corrupt, unsupported or mismatched
 archives are kept unchanged; storage errors leave an in-memory history and emit
 a generic warning. The journal is presentation history, not an item/check ledger.
 
-The pause-menu reader reuses native entries, buttons and bitmap text. It shows a
-history newest first, splits long/multiline messages into bounded pages, and cycles
-with Next page. Network text bypasses localization and NGUI rich-text parsing.
-Closing restores label settings and the native pause-menu background. Menu entry
-navigation follows the actual preceding entry, so Connection and Journal coexist.
-Richer scrolling is separate work. Native mouse,
-gamepad, layout and menu transitions are not exercised by the unit tests.
+The journal mounts a native GameTabItemGUI after Map for the bound AP save.
+GameGUI's tab dictionaries and physical table share that order, including shoulder
+navigation. Disposal removes the tab/view and returns selection to Map, with a
+teardown path that avoids character callbacks after the scene has stopped.
+Initialization failures preserve native tabs and log one generic warning per menu.
+
+The view uses the Map viewport, native character background, existing bitmap fonts, button/selection assets,
+UIInput, UIPanel clipping and UIScrollBar. Time and literal message text occupy
+separate columns. The archive's oldest-to-newest order places Latest at the bottom.
+Measured whole-message heights are cached only for retained entries at the current
+width. Only visible rows need labels; the pool grows to the largest visible set.
+Resolution/UI-scale changes recalculate bounds and measurements; smaller viewports
+scale the view as a unit to keep the controls separate. Controls, history
+and the scrollbar occupy separate areas. No new artwork is created.
+
+Wheel, history drag, scrollbar handle/track, Up/Down and Page Up/Down share the
+same bounded pixel offset. Latest/End follows incoming messages. Reading earlier
+messages anchors the exact entry object and relative vertical position inside it,
+including identical text/timestamps, retention at constant count and text reflow.
+If retention removes the anchor, the view selects the oldest available message and
+shows a notice. The scrollbar hides when history fits; its minimum handle remains
+usable for long histories. Gamepad Up/Down scrolls continuously, Left/Right cycles
+enabled actions, Select activates one, Option1 edits and Option2 selects Latest.
 
 ## Journal filters
 
@@ -66,44 +82,32 @@ archive. Records without it remain Uncategorized and appear only under All;
 unsupported category values preserve the archive through the existing load-error
 path. No slot or shared-data version changes are involved.
 
-The native Filter button cycles All, Chat, Items and System. A private view
-keeps the existing newest-first ordering and bounded page splitting. Switching
-filters resets pagination, shows an explicit empty-state page where needed, and
-does not touch the archived history, draft, completion or sender. Reopening resets
-to All and takes a fresh view. Closing clears the view. Offline reading
-retains the same bound-save behavior, and stale callbacks cannot filter a different
-composer or journal identity. On a focused form button the native dialog keeps
-Back/Close available while its competing Select action is cleared; text editing
-retains the full shortcut guard. Tests cover typed capture, hint classification,
-exclusive filtering, paging, snapshot isolation, category roundtrips and missing/
-invalid category metadata. Native layout and mouse/gamepad interaction remain
-untested.
-
+Filter cycles All, Chat, Items and System and returns to Latest without changing
+the draft, completion source or archive. Empty categories show a dedicated message.
 Accepted history batches and identity changes advance an in-memory revision;
-duplicate-only batches do not. The open reader refreshes on revision changes
-without recreating its form, input, composer or completion state. Page zero
-follows new matching messages. Older pages anchor the retained entry object and
-text offset, including messages with identical text/timestamps and split pages.
-If retention removes the anchor, the reader selects the oldest available page
-and displays a notice. Latest returns to page zero. The archive schema and
-200-message bound remain unchanged. Tests cover live filtering, chunk anchors,
-retention at constant count, empty views and revision changes.
+duplicate-only batches do not. Refresh retains the filter, form and composer.
+Reopening starts with All; closing releases the view. Offline reading retains the
+same bound-save behavior. The archive schema and 200-message limit are unchanged.
+Tests cover literal text, exclusive/live filtering, scrolling, retention, reflow,
+layout separation, revision changes and native tab ordering. Actual layout,
+clipping, input focus, scrollbar drag and controller transitions are not exercised
+by the automated tests.
 
 ## Journal message input
 
-The reader reuses `NativeModalForm`/`NativeTextInput` and a cloned native action
-button for explicit Send. Paging and Close retain their native dialog buttons.
-Enter ends editing and clears the native Select key; it does not send. Focus on
-the input suppresses native dialog shortcuts; a focused form button suppresses
-the competing Select action while preserving Back/Close. This prevents a key from
-also paging. Existing game-shortcut guards remain in effect.
+The reader reuses NativeTextInput and cloned native action buttons for explicit
+Send, filtering, Latest and completion. Enter ends editing and clears the native
+Select key; it does not send. Editing suppresses player-menu shortcuts, including
+the Escape/Tab transition frame. Back releases input focus before closing the menu.
+Reopening binds new button/recall callbacks to the exact composer; old callbacks
+cannot operate its replacement. Tab retains native focus navigation.
 
 Each composer captures the exact receiver, session, item manager, save object and
 journal identity. Readiness is checked on refresh and immediately before calling
 the captured session's `Say`. Old UI callbacks cannot operate a replacement
 composer. Changed or invalid bindings permanently invalidate the composer and
-discard its draft; reopening creates a new one. Drafts remain in memory across
-pages, are cleared on close/success, and are never saved or logged.
+discard its draft; reopening creates a new one. Drafts remain in memory while
+scrolling and filtering, are cleared on close/success, and are never saved or logged.
 
 The local input limit is 500 characters. Empty, whitespace-only, multiline,
 control-character and oversized messages are rejected without sending. Valid
@@ -112,7 +116,7 @@ local echo is manufactured; server responses arrive through the journal inbox.
 A send exception is treated as uncertain delivery without exposing exception
 text or retrying. Check history, then reopen before a deliberate retry. Tests use
 strict session mocks and cover scope changes, late validation failure, reentrancy,
-payload validation, failures and the form/dialog focus decision.
+payload validation, failures and the input focus decision.
 
 ## Journal input history
 

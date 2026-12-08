@@ -130,15 +130,13 @@ public sealed class JournalHistoryTests : IDisposable
     }
 
     [Fact]
-    public void PagesPreserveAllTextMarkupAndSurrogatesWithBoundedHeight()
+    public void ScrollRowsPreserveAllTextMarkupAndSurrogates()
     {
         var text = new string('x', 219) + "😀" + string.Concat(Enumerable.Repeat("\nCrème [link=x]", 20));
-        var pages = JournalPages.Create([Entry("old"), Entry(text)]);
-        Assert.EndsWith("old", pages.Last());
-        var chunks = pages[..^1].Select(page => page[(page.IndexOf("\n\n", StringComparison.Ordinal) + 2)..]).ToArray();
-        Assert.Equal(text, string.Concat(chunks));
-        Assert.All(chunks, chunk => { Assert.True(chunk.Length <= 220); Assert.True(chunk.Count(c => c == '\n') <= 6); Assert.False(char.IsHighSurrogate(chunk[^1])); });
-        Assert.Single(JournalPages.Create([]));
+        var view = new JournalScrollView();
+        view.Refresh([Entry("old"), Entry(text)], 20, _ => 100);
+        Assert.Equal(new[] { "old", text }, view.Rows.Select(row => row.Entry.Text));
+        view.Refresh([], 20, _ => 100); Assert.Empty(view.Rows);
     }
 
     [Fact]
@@ -150,8 +148,8 @@ public sealed class JournalHistoryTests : IDisposable
         var path = Path.Combine(_directory, history.Key + ".json"); var saved = File.ReadAllText(path);
         var reload = History(); reload.Bind("seed", 0, 1);
         Assert.Equal(new[] { JournalKind.Chat, JournalKind.Item, JournalKind.System }, reload.Entries.Select(entry => entry.Kind));
-        var view = new JournalFilterSnapshot(); view.Open(reload.Entries);
-        for (var i = 0; i < 4; i++) view.NextFilter();
+        var view = new JournalScrollView();
+        for (var i = 0; i < 4; i++) { view.NextFilter(); view.Refresh(reload.Entries, 20, _ => 100); }
         Assert.Equal(saved, File.ReadAllText(path));
     }
 
@@ -163,8 +161,8 @@ public sealed class JournalHistoryTests : IDisposable
         File.WriteAllText(path, JsonConvert.SerializeObject(new { Version = 1, Key = key, Entries = new[] { new { Text = "older entry" } } }));
         var history = History(); history.Bind("seed", 0, 1);
         Assert.Equal(JournalKind.Uncategorized, Assert.Single(history.Entries).Kind);
-        var view = new JournalFilterSnapshot(); view.Open(history.Entries); Assert.EndsWith("older entry", view.Text);
-        for (var i = 0; i < 3; i++) { view.NextFilter(); Assert.DoesNotContain("older entry", view.Text); }
+        var view = new JournalScrollView(); view.Refresh(history.Entries, 20, _ => 100); Assert.Equal("older entry", Assert.Single(view.Rows).Entry.Text);
+        for (var i = 0; i < 3; i++) { view.NextFilter(); view.Refresh(history.Entries, 20, _ => 100); Assert.Empty(view.Rows); }
         var invalid = JsonConvert.SerializeObject(new { Version = 1, Key = key, Entries = new[] { new { Text = "bad", Kind = 99 } } });
         File.WriteAllText(path, invalid); var warnings = new List<string>();
         var rejected = History(warnings.Add); rejected.Bind("seed", 0, 1); rejected.Append([Entry("local")]);

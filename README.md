@@ -40,12 +40,16 @@ consumption retain the existing behavior.
 Known Graveyard Keeper rewards use native game icons; other games and unavailable
 icons use the AP icon. Progressive rewards use their first stage as a fixed symbol.
 
-Open **Journal** from the pause menu to read received chat, item and system
-messages. The newest page follows incoming messages automatically; **Next page**
-cycles through older pages and **Close** returns to the menu. Older pages keep
-their message and text position as new messages arrive. **Latest** returns to
-the newest page. If a message leaves the retained history, the reader shows the
-oldest available page with a notice.
+Open the **Journal** tab next to **Map** in the player menu to read received chat,
+item and system messages. Messages run oldest to newest, with separate timestamps.
+Scroll with the mouse wheel, drag the history or its scrollbar, or use Up/Down
+outside the Message field. Page Up/Down moves by a viewport; **Latest** or End
+returns to new messages at the bottom. The bottom follows incoming messages;
+reading earlier messages keeps your position. If the read message leaves the
+retained history, the reader shows the oldest available message with a notice.
+On a controller, Up/Down scrolls, Left/Right selects actions, Select activates the
+focused action, Option1 edits Message and Option2 goes to Latest. Shoulder buttons
+cycle native tabs. Back leaves editing first, then closes the menu.
 The latest 200 messages are stored per seed/team/slot in
 `BepInEx/config/GraveyardKeepelago/Journal`.
 Type a single-line message (up to 500 characters) and select **Send** to submit it.
@@ -63,7 +67,7 @@ Selections and edits in the middle are left alone. Tab keeps its normal focus
 navigation. Choosing a suggestion never sends it; select **Send** separately.
 The **Filter** button cycles **All → Chat → Items → System** within the open
 history. Incoming messages retain the selected filter and draft. Switching filters
-resets the page and keeps the message draft.
+returns to Latest and keeps the message draft.
 Hints and command replies appear under System. Entries without a recorded
 category remain visible under All. Reopening starts with All again.
 

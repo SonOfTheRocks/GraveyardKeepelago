@@ -74,36 +74,3 @@ internal sealed class JournalHistory
         public List<JournalEntry> Entries { get; set; }
     }
 }
-
-internal static class JournalPages
-{
-    internal static string[] Create(IEnumerable<JournalEntry> entries) => Build(entries).Select(page => page.Text).ToArray();
-    internal static JournalPage[] Build(IEnumerable<JournalEntry> entries)
-    {
-        var pages = new List<JournalPage>();
-        foreach (var entry in entries.Reverse())
-        {
-            for (var start = 0; start < entry.Text.Length;)
-            {
-                var end = start;
-                var lines = 0;
-                while (end < entry.Text.Length && end - start < 220 && lines < 6)
-                {
-                    if (entry.Text[end++] == '\n') lines++;
-                }
-                if (end < entry.Text.Length && char.IsHighSurrogate(entry.Text[end - 1])) end--;
-                pages.Add(new JournalPage(entry, start,
-                    entry.Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm") + "\n\n" + entry.Text.Substring(start, end - start)));
-                start = end;
-            }
-        }
-        return pages.Count == 0 ? new[] { new JournalPage(null, 0, "No messages received for this slot.") } : pages.ToArray();
-    }
-}
-
-internal sealed class JournalPage(JournalEntry entry, int offset, string text)
-{
-    internal JournalEntry Entry { get; } = entry;
-    internal int Offset { get; } = offset;
-    internal string Text { get; } = text;
-}
