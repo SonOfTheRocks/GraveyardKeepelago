@@ -92,7 +92,17 @@ the draft, completion source or archive. Empty categories show a dedicated messa
 Accepted history batches and identity changes advance an in-memory revision;
 duplicate-only batches do not. Refresh retains the filter, form and composer.
 Reopening starts with All; closing releases the view. Offline reading retains the
-same bound-save behavior. The archive schema and 200-message limit are unchanged.
+same bound-save behavior. The 200-message limit and archive version remain unchanged.
+
+The native Other items button starts off on reopening, and applies to All and Items.
+It hides only item entries whose optional RelatedToMe metadata is explicitly false.
+The inbox captures the SDK's IsRelatedToActivePlayer value for item transfers;
+hints retain their System category without transfer ownership. Incoming/outgoing
+items and older entries with missing/null ownership stay visible. The optional
+field roundtrips in the archive; unreadable values use the existing preservation
+path. No names or message text are parsed to infer ownership. Changing the toggle
+returns to Latest while retaining input/completion; category changes retain the
+toggle. Hidden entries remain in the archive and do not produce day headers.
 Tests cover literal text, exclusive/live filtering, scrolling, retention, reflow,
 layout separation, revision changes, native tab ordering, local-day boundaries,
 daylight-saving clock changes and header/message anchoring. Actual layout,
