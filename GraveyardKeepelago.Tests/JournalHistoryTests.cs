@@ -134,9 +134,9 @@ public sealed class JournalHistoryTests : IDisposable
     {
         var text = new string('x', 219) + "😀" + string.Concat(Enumerable.Repeat("\nCrème [link=x]", 20));
         var view = new JournalScrollView();
-        view.Refresh([Entry("old"), Entry(text)], 20, _ => 100);
-        Assert.Equal(new[] { "old", text }, view.Rows.Select(row => row.Entry.Text));
-        view.Refresh([], 20, _ => 100); Assert.Empty(view.Rows);
+        view.Refresh([Entry("old"), Entry(text)], 20, _ => 100, 5);
+        Assert.Equal(new[] { "old", text }, view.Rows.Where(row => !row.IsDayHeader).Select(row => row.Entry.Text));
+        view.Refresh([], 20, _ => 100, 5); Assert.Empty(view.Rows);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class JournalHistoryTests : IDisposable
         var reload = History(); reload.Bind("seed", 0, 1);
         Assert.Equal(new[] { JournalKind.Chat, JournalKind.Item, JournalKind.System }, reload.Entries.Select(entry => entry.Kind));
         var view = new JournalScrollView();
-        for (var i = 0; i < 4; i++) { view.NextFilter(); view.Refresh(reload.Entries, 20, _ => 100); }
+        for (var i = 0; i < 4; i++) { view.NextFilter(); view.Refresh(reload.Entries, 20, _ => 100, 5); }
         Assert.Equal(saved, File.ReadAllText(path));
     }
 
@@ -161,8 +161,8 @@ public sealed class JournalHistoryTests : IDisposable
         File.WriteAllText(path, JsonConvert.SerializeObject(new { Version = 1, Key = key, Entries = new[] { new { Text = "older entry" } } }));
         var history = History(); history.Bind("seed", 0, 1);
         Assert.Equal(JournalKind.Uncategorized, Assert.Single(history.Entries).Kind);
-        var view = new JournalScrollView(); view.Refresh(history.Entries, 20, _ => 100); Assert.Equal("older entry", Assert.Single(view.Rows).Entry.Text);
-        for (var i = 0; i < 3; i++) { view.NextFilter(); view.Refresh(history.Entries, 20, _ => 100); Assert.Empty(view.Rows); }
+        var view = new JournalScrollView(); view.Refresh(history.Entries, 20, _ => 100, 5); Assert.Equal("older entry", Assert.Single(view.Rows, row => !row.IsDayHeader).Entry.Text);
+        for (var i = 0; i < 3; i++) { view.NextFilter(); view.Refresh(history.Entries, 20, _ => 100, 5); Assert.Empty(view.Rows); }
         var invalid = JsonConvert.SerializeObject(new { Version = 1, Key = key, Entries = new[] { new { Text = "bad", Kind = 99 } } });
         File.WriteAllText(path, invalid); var warnings = new List<string>();
         var rejected = History(warnings.Add); rejected.Bind("seed", 0, 1); rejected.Append([Entry("local")]);

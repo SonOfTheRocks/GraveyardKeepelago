@@ -116,7 +116,7 @@ internal sealed class JournalGUI : BaseGameGUI
         width /= fit; height /= fit;
         if (!force && Mathf.Approximately(width, _width) && Mathf.Approximately(height, _height)) return;
         _width = width; _height = height;
-        _measure.text = "2000-00-00\n00:00"; _measure.overflowMethod = UILabel.Overflow.ResizeFreely;
+        _measure.text = "00:00"; _measure.overflowMethod = UILabel.Overflow.ResizeFreely;
         var timeWidth = _measure.printedSize.x;
         _layout = new JournalScrollLayout(width, height, _measure.fontSize, timeWidth);
         _background.width = Mathf.RoundToInt(width); _background.height = Mathf.RoundToInt(height);
@@ -234,8 +234,8 @@ internal sealed class JournalGUI : BaseGameGUI
         {
             if (_heights.TryGetValue(entry, out var height)) return height;
             _measure.text = entry.Text; _measure.ProcessText();
-            return _heights[entry] = Mathf.Max(_layout.Line * 2, _measure.printedSize.y) + _layout.Gap;
-        });
+            return _heights[entry] = Mathf.Max(_layout.Line, _measure.printedSize.y) + _layout.Gap;
+        }, _layout.Line + _layout.Gap);
         DrawRows();
     }
     private void Move(float delta) { if (!Current()) return; _scroll.Move(delta); DrawRows(); }
@@ -253,9 +253,13 @@ internal sealed class JournalGUI : BaseGameGUI
             var (time, body) = _pool[index]; var shown = index < visible.Length;
             time.gameObject.SetActive(shown); body.gameObject.SetActive(shown); if (!shown) continue;
             var row = visible[index]; var y = _layout.History.Height / 2 - row.Y + _scroll.Offset;
-            Place(body, new JournalRect(-_layout.History.Width / 2 + _layout.TimeWidth + _layout.Gap, y, _layout.BodyWidth, row.Height));
-            Place(time, new JournalRect(-_layout.History.Width / 2 + _layout.TimeWidth, y, _layout.TimeWidth, _layout.Line * 2));
-            body.text = row.Entry.Text; time.text = row.Entry.Time.ToLocalTime().ToString("yyyy-MM-dd\nHH:mm");
+            body.alignment = row.IsDayHeader ? NGUIText.Alignment.Center : NGUIText.Alignment.Left;
+            Place(body, new JournalRect(-_layout.History.Width / 2 + (row.IsDayHeader ? 0 : _layout.TimeWidth + _layout.Gap),
+                y, row.IsDayHeader ? _layout.History.Width : _layout.BodyWidth, row.Height));
+            Place(time, new JournalRect(-_layout.History.Width / 2 + _layout.TimeWidth, y, _layout.TimeWidth, _layout.Line));
+            body.text = row.IsDayHeader ? row.Caption : row.Entry.Text;
+            time.gameObject.SetActive(!row.IsDayHeader);
+            time.text = row.IsDayHeader ? string.Empty : row.TimeCaption;
         }
         _empty.gameObject.SetActive(_scroll.Rows.Length == 0);
         _sync = true;

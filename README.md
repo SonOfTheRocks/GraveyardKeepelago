@@ -41,7 +41,8 @@ Known Graveyard Keeper rewards use native game icons; other games and unavailabl
 icons use the AP icon. Progressive rewards use their first stage as a fixed symbol.
 
 Open the **Journal** tab next to **Map** in the player menu to read received chat,
-item and system messages. Messages run oldest to newest, with separate timestamps.
+item and system messages. Messages run oldest to newest, grouped under local-date
+headings with a separate time column. Filters group only their visible messages.
 Scroll with the mouse wheel, drag the history or its scrollbar, or use Up/Down
 outside the Message field. Page Up/Down moves by a viewport; **Latest** or End
 returns to new messages at the bottom. The bottom follows incoming messages;

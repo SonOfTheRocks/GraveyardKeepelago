@@ -8,17 +8,18 @@ public sealed class JournalScrollTests
     private static JournalEntry Entry(string text, JournalKind kind = JournalKind.Chat) => new() { Text = text, Kind = kind };
     private static JournalEntry[] Entries(int count) => Enumerable.Range(0, count).Select(index => Entry("message " + index)).ToArray();
     private static void Refresh(JournalScrollView view, IEnumerable<JournalEntry> entries, float viewport = 30, float row = 10)
-        => view.Refresh(entries, viewport, _ => row);
+        => view.Refresh(entries, viewport, _ => row, 5);
+    private static JournalScrollView.Row[] Messages(JournalScrollView view) => view.Rows.Where(row => !row.IsDayHeader).ToArray();
 
     [Fact]
     public void LatestFollowsNewMessagesAndOlderReadingDoesNotJump()
     {
         var entries = Entries(10).ToList(); var view = new JournalScrollView();
-        Refresh(view, entries); Assert.Equal(70, view.Offset); Assert.True(view.AtLatest);
-        entries.Add(Entry("fresh")); Refresh(view, entries); Assert.Equal(80, view.Offset);
+        Refresh(view, entries); Assert.Equal(75, view.Offset); Assert.True(view.AtLatest);
+        entries.Add(Entry("fresh")); Refresh(view, entries); Assert.Equal(85, view.Offset);
         view.Move(-25); entries.Add(Entry("newer")); Refresh(view, entries);
-        Assert.Equal(55, view.Offset); Assert.False(view.AtLatest);
-        view.Latest(); Assert.Equal(90, view.Offset); Assert.True(view.AtLatest);
+        Assert.Equal(60, view.Offset); Assert.False(view.AtLatest);
+        view.Latest(); Assert.Equal(95, view.Offset); Assert.True(view.AtLatest);
     }
 
     [Fact]
@@ -26,11 +27,11 @@ public sealed class JournalScrollTests
     {
         var entries = Enumerable.Range(0, 200).Select(_ => Entry("same")).ToList();
         var view = new JournalScrollView(); Refresh(view, entries); view.Move(-1965);
-        Assert.Equal(5, view.Offset);
+        Assert.Equal(10, view.Offset);
         var surviving = entries[1]; view.Move(10);
         entries.RemoveAt(0); entries.Add(Entry("same")); Refresh(view, entries);
-        Assert.Equal(200, view.Rows.Length); Assert.Same(surviving, view.Rows[0].Entry);
-        Assert.Equal(5, view.Offset); Assert.False(view.AnchorExpired);
+        Assert.Equal(200, Messages(view).Length); Assert.Same(surviving, Messages(view)[0].Entry);
+        Assert.Equal(10, view.Offset); Assert.False(view.AnchorExpired);
         entries.RemoveAt(0); entries.Add(Entry("same")); Refresh(view, entries);
         Assert.Equal(0, view.Offset); Assert.True(view.AnchorExpired);
         view.Latest(); Assert.False(view.AnchorExpired);
@@ -40,9 +41,9 @@ public sealed class JournalScrollTests
     public void ReflowRetainsRelativePositionWithinLongMessage()
     {
         var entries = Entries(4); var view = new JournalScrollView();
-        Refresh(view, entries, 50, 100); view.Move(-200); Assert.Equal(150, view.Offset);
-        Refresh(view, entries, 60, 200); Assert.Equal(300, view.Offset);
-        Assert.Same(entries[1], view.Rows[1].Entry);
+        Refresh(view, entries, 50, 100); view.Move(-200); Assert.Equal(155, view.Offset);
+        Refresh(view, entries, 60, 200); Assert.Equal(305, view.Offset);
+        Assert.Same(entries[1], Messages(view)[1].Entry);
     }
 
     [Fact]
@@ -50,11 +51,11 @@ public sealed class JournalScrollTests
     {
         JournalEntry[] entries = [Entry("chat"), Entry("item", JournalKind.Item), Entry("system", JournalKind.System), Entry("chat looking", JournalKind.Uncategorized)];
         var view = new JournalScrollView(); Refresh(view, entries);
-        Assert.Equal(entries, view.Rows.Select(row => row.Entry));
-        view.NextFilter(); Refresh(view, entries); Assert.Equal("chat", Assert.Single(view.Rows).Entry.Text);
-        view.NextFilter(); Refresh(view, entries); Assert.Equal("item", Assert.Single(view.Rows).Entry.Text);
-        view.NextFilter(); Refresh(view, entries); Assert.Equal("system", Assert.Single(view.Rows).Entry.Text);
-        view.NextFilter(); Refresh(view, entries); Assert.Equal(4, view.Rows.Length);
+        Assert.Equal(entries, Messages(view).Select(row => row.Entry));
+        view.NextFilter(); Refresh(view, entries); Assert.Equal("chat", Assert.Single(Messages(view)).Entry.Text);
+        view.NextFilter(); Refresh(view, entries); Assert.Equal("item", Assert.Single(Messages(view)).Entry.Text);
+        view.NextFilter(); Refresh(view, entries); Assert.Equal("system", Assert.Single(Messages(view)).Entry.Text);
+        view.NextFilter(); Refresh(view, entries); Assert.Equal(4, Messages(view).Length);
     }
 
     [Fact]
@@ -62,10 +63,10 @@ public sealed class JournalScrollTests
     {
         var entries = Entries(10).ToList(); var view = new JournalScrollView();
         view.NextFilter(); Refresh(view, entries); view.Move(-35);
-        entries.Add(Entry("excluded", JournalKind.Item)); Refresh(view, entries); Assert.Equal(35, view.Offset);
-        view.NextFilter(); Refresh(view, entries); Assert.Equal("excluded", Assert.Single(view.Rows).Entry.Text);
+        entries.Add(Entry("excluded", JournalKind.Item)); Refresh(view, entries); Assert.Equal(40, view.Offset);
+        view.NextFilter(); Refresh(view, entries); Assert.Equal("excluded", Assert.Single(Messages(view)).Entry.Text);
         view.NextFilter(); Refresh(view, entries); Assert.Empty(view.Rows); Assert.True(view.AtLatest); Assert.Equal(1, view.VisibleFraction);
-        entries.Add(Entry("received", JournalKind.System)); Refresh(view, entries); Assert.Single(view.Rows);
+        entries.Add(Entry("received", JournalKind.System)); Refresh(view, entries); Assert.Single(Messages(view));
         view.Open(); Refresh(view, entries); Assert.Equal(JournalFilter.All, view.Filter); Assert.True(view.AtLatest);
         view.Clear(); Assert.Empty(view.Rows); Assert.Equal(0, view.Offset);
     }
@@ -74,12 +75,12 @@ public sealed class JournalScrollTests
     public void WheelDragKeysAndScrollbarShareBoundedPixelPosition()
     {
         var view = new JournalScrollView(); Refresh(view, Entries(10));
-        view.SetNormalized(0.5f); Assert.Equal(35, view.Offset); Assert.Equal(0.5f, view.Normalized);
-        Assert.Equal(0.3f, view.VisibleFraction);
+        view.SetNormalized(0.5f); Assert.Equal(37.5f, view.Offset); Assert.Equal(0.5f, view.Normalized);
+        Assert.Equal(30f / 105, view.VisibleFraction);
         view.Move(-1000); Assert.Equal(0, view.Offset);
-        view.Move(1000); Assert.Equal(70, view.Offset);
+        view.Move(1000); Assert.Equal(75, view.Offset);
         view.SetNormalized(-1); Assert.Equal(0, view.Offset);
-        view.SetNormalized(2); Assert.Equal(70, view.Offset);
+        view.SetNormalized(2); Assert.Equal(75, view.Offset);
         Refresh(view, Entries(1)); Assert.Equal(0, view.Maximum); Assert.Equal(1, view.VisibleFraction);
     }
 
@@ -88,8 +89,8 @@ public sealed class JournalScrollTests
     {
         var text = "[FF0000]Crème\n" + new string('x', 2048) + "😀";
         var entry = Entry(text); var view = new JournalScrollView(); var measured = "";
-        view.Refresh([entry], 20, value => { measured = value.Text; return 100; });
-        Assert.Equal(text, measured); Assert.Equal(text, Assert.Single(view.Rows).Entry.Text);
+        view.Refresh([entry], 20, value => { measured = value.Text; return 100; }, 5);
+        Assert.Equal(text, measured); Assert.Equal(text, Assert.Single(Messages(view)).Entry.Text);
     }
 
     [Theory]
