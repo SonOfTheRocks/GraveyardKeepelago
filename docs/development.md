@@ -56,7 +56,10 @@ Initialization failures preserve native tabs and log one generic warning per men
 
 The view uses the Map viewport, native character background, existing bitmap fonts, button/selection assets,
 UIInput, UIPanel clipping and UIScrollBar. Time and literal message text occupy
-separate columns. The archive's oldest-to-newest order places Latest at the bottom.
+separate columns. Local-date headings (dd.MM.yyyy) precede each consecutive group
+of filtered messages, with HH:mm beside each message. Grouping preserves arrival
+order, including backwards date changes, and emits no headers for empty filters.
+The archive's oldest-to-newest order places Latest at the bottom.
 Measured whole-message heights are cached only for retained entries at the current
 width. Only visible rows need labels; the pool grows to the largest visible set.
 Resolution/UI-scale changes recalculate bounds and measurements; smaller viewports
@@ -67,6 +70,8 @@ Wheel, history drag, scrollbar handle/track, Up/Down and Page Up/Down share the
 same bounded pixel offset. Latest/End follows incoming messages. Reading earlier
 messages anchors the exact entry object and relative vertical position inside it,
 including identical text/timestamps, retention at constant count and text reflow.
+Headers participate in scroll height and anchoring; a header cannot be confused
+with the message beneath it. The view and timestamps use the local timezone.
 If retention removes the anchor, the view selects the oldest available message and
 shows a notice. The scrollbar hides when history fits; its minimum handle remains
 usable for long histories. Gamepad Up/Down scrolls continuously, Left/Right cycles
@@ -89,7 +94,8 @@ duplicate-only batches do not. Refresh retains the filter, form and composer.
 Reopening starts with All; closing releases the view. Offline reading retains the
 same bound-save behavior. The archive schema and 200-message limit are unchanged.
 Tests cover literal text, exclusive/live filtering, scrolling, retention, reflow,
-layout separation, revision changes and native tab ordering. Actual layout,
+layout separation, revision changes, native tab ordering, local-day boundaries,
+daylight-saving clock changes and header/message anchoring. Actual layout,
 clipping, input focus, scrollbar drag and controller transitions are not exercised
 by the automated tests.
 

@@ -1,16 +1,22 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 
 namespace GraveyardKeepelago.Journal;
 
-internal sealed class JournalScrollView
+internal sealed class JournalScrollView(TimeZoneInfo timezone = null)
 {
-    internal sealed class Row(JournalEntry entry, float y, float height)
+    private readonly TimeZoneInfo _timezone = timezone ?? TimeZoneInfo.Local;
+    internal sealed class Row(JournalEntry entry, float y, float height, DateTime localTime, bool header = false)
     {
         internal JournalEntry Entry { get; } = entry;
         internal float Y { get; } = y;
         internal float Height { get; } = height;
+        internal DateTime Day => localTime.Date;
+        internal bool IsDayHeader { get; } = header;
+        internal string Caption => Day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+        internal string TimeCaption => localTime.ToString("HH:mm", CultureInfo.InvariantCulture);
     }
     internal Row[] Rows { get; private set; } = Array.Empty<Row>();
     internal JournalFilter Filter { get; private set; }
@@ -25,22 +31,33 @@ internal sealed class JournalScrollView
     internal void Open() { Clear(); Filter = JournalFilter.All; }
     internal void Clear() { Rows = Array.Empty<Row>(); Offset = Total = Viewport = 0; AnchorExpired = false; }
     internal void NextFilter() { Filter = (JournalFilter)(((int)Filter + 1) % 4); Rows = Array.Empty<Row>(); Offset = Total = 0; }
-    internal void Refresh(IEnumerable<JournalEntry> entries, float viewport, Func<JournalEntry, float> measure)
+    internal void Refresh(IEnumerable<JournalEntry> entries, float viewport, Func<JournalEntry, float> measure, float headerHeight)
     {
         if (!(viewport > 0) || float.IsNaN(viewport) || float.IsInfinity(viewport)) throw new ArgumentOutOfRangeException(nameof(viewport));
+        if (!(headerHeight > 0) || float.IsNaN(headerHeight) || float.IsInfinity(headerHeight)) throw new ArgumentOutOfRangeException(nameof(headerHeight));
         var follow = AtLatest;
         var anchor = Rows.FirstOrDefault(row => row.Y + row.Height > Offset);
         var within = anchor == null ? 0 : (Offset - anchor.Y) / anchor.Height;
         var y = 0f;
-        Rows = entries.Where(Matches).Select(entry =>
+        var rows = new List<Row>();
+        DateTime? previousDay = null;
+        foreach (var entry in entries.Where(Matches))
         {
+            var localTime = TimeZoneInfo.ConvertTime(entry.Time, _timezone).DateTime;
+            var day = localTime.Date;
+            if (previousDay != day)
+            {
+                rows.Add(new Row(entry, y, headerHeight, localTime, true)); y += headerHeight;
+                previousDay = day;
+            }
             var height = measure(entry);
             if (!(height > 0) || float.IsNaN(height) || float.IsInfinity(height)) throw new ArgumentOutOfRangeException(nameof(measure));
-            var row = new Row(entry, y, height); y += height; return row;
-        }).ToArray();
+            rows.Add(new Row(entry, y, height, localTime)); y += height;
+        }
+        Rows = rows.ToArray();
         Total = y; Viewport = viewport; AnchorExpired = false;
         if (follow) { Latest(); return; }
-        var retained = Rows.FirstOrDefault(row => ReferenceEquals(row.Entry, anchor?.Entry));
+        var retained = Rows.FirstOrDefault(row => ReferenceEquals(row.Entry, anchor?.Entry) && row.IsDayHeader == anchor.IsDayHeader);
         AnchorExpired = anchor != null && retained == null;
         SetOffset(retained == null ? 0 : retained.Y + within * retained.Height);
     }
