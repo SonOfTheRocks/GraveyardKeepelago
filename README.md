@@ -75,6 +75,9 @@ category remain visible under All. Reopening starts with All again.
 It starts off on reopening; changing it returns to Latest and keeps the draft.
 Your incoming/outgoing transfers remain visible. Older entries without recorded
 transfer ownership also remain visible. Hints and command replies stay under System.
+Player names and item categories use AP colors from the server's typed message
+parts. Progression items are purple, useful items blue, traps salmon and filler
+cyan. Older entries without color metadata remain plain.
 
 ## Building from source
 
