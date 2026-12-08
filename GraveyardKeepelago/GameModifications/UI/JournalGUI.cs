@@ -25,7 +25,7 @@ internal sealed class JournalGUI : BaseGameGUI
     private UIWidget _background;
     private UILabel _measure, _status, _suggestion, _empty;
     private NativeTextInput _input;
-    private NativeActionButton _send, _filter, _latest, _next, _use;
+    private NativeActionButton _send, _filter, _otherItems, _latest, _next, _use;
     private UIScrollBar _bar;
     private bool _sync;
     private float _width, _height;
@@ -73,6 +73,7 @@ internal sealed class JournalGUI : BaseGameGUI
         _input.GameObject.AddComponent<JournalHistoryInput>();
         _send = Button("Send", () => { if (!Current()) return; _composer.Draft = _input.Value; _composer.Send(); _input.Value = _composer.Draft; RefreshControls(); });
         _filter = Button("Filter: All", () => { if (!Current()) return; _scroll.NextFilter(); Rebuild(); });
+        _otherItems = Button("Other items: off", () => { if (!Current()) return; _scroll.ToggleOtherItems(); Rebuild(); });
         _latest = Button("Latest", () => { if (!Current()) return; _scroll.Latest(); DrawRows(); });
         _next = Button("Next suggestion", () => Complete(false)); _use = Button("Use suggestion", () => Complete(true));
         var inputNav = _input.GameObject.AddComponent<UIKeyNavigation>(); inputNav.constraint = UIKeyNavigation.Constraint.Explicit;
@@ -129,6 +130,7 @@ internal sealed class JournalGUI : BaseGameGUI
         Place(_status, _layout.Status); Place(_suggestion, _layout.Suggestion); Place(_help, _layout.Help);
         _input.Place(_layout.Input.X, _layout.Input.Top, _layout.Input.Width, _layout.Input.Height);
         Place(_send, _layout.Send); Place(_filter, _layout.Filter); Place(_latest, _layout.Latest); Place(_next, _layout.Next); Place(_use, _layout.Use);
+        Place(_otherItems, _layout.OtherItems);
         PlaceScrollbar(); _heights.Clear();
         if (_composer != null) Rebuild();
     }
@@ -212,6 +214,7 @@ internal sealed class JournalGUI : BaseGameGUI
         if (_composer.CanEdit) _completion.Update(_composer.Completion, _input.Value, selection.Cursor, selection.Start, selection.End); else _completion.Clear();
         _suggestion.text = _completion.Display; _next.SetEnabled(_completion.Selected != null); _use.SetEnabled(_completion.Selected != null);
         _filter.SetText("Filter: " + _scroll.Filter); _latest.SetEnabled(!_scroll.AtLatest);
+        _otherItems.SetText("Other items: " + (_scroll.IncludeOtherItems ? "on" : "off"));
         _status.text = _scroll.AnchorExpired ? "Earlier entry left history; showing oldest available." : _composer.Status;
         _help.text = for_gamepad ? "Up/Down: scroll · Left/Right: actions · " + GameKeyTip.GetIcon(GameKey.Option1) + " Message · " + GameKeyTip.GetIcon(GameKey.Option2) + " Latest" :
             "Wheel/drag: scroll · PgUp/PgDn · End: latest · Message Up/Down: recall";

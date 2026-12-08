@@ -99,6 +99,9 @@ public sealed class JournalScrollTests
     {
         var layout = new JournalScrollLayout(width, height, line, time);
         Assert.True(layout.Filter.Bottom > layout.History.Top);
+        Assert.True(layout.Filter.X + layout.Filter.Width < layout.OtherItems.X);
+        Assert.Equal(layout.Filter.Top, layout.OtherItems.Top);
+        Assert.Equal(layout.Filter.Height, layout.OtherItems.Height);
         Assert.True(layout.History.Bottom > layout.Status.Top);
         Assert.True(layout.Status.Bottom > layout.Suggestion.Top);
         Assert.True(layout.Suggestion.Bottom > layout.Next.Top);

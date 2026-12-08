@@ -71,6 +71,10 @@ history. Incoming messages retain the selected filter and draft. Switching filte
 returns to Latest and keeps the message draft.
 Hints and command replies appear under System. Entries without a recorded
 category remain visible under All. Reopening starts with All again.
+**Other items** shows or hides transfers between other players in All and Items.
+It starts off on reopening; changing it returns to Latest and keeps the draft.
+Your incoming/outgoing transfers remain visible. Older entries without recorded
+transfer ownership also remain visible. Hints and command replies stay under System.
 
 ## Building from source
 

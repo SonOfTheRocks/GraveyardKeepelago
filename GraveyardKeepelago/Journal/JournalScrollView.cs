@@ -20,6 +20,7 @@ internal sealed class JournalScrollView(TimeZoneInfo timezone = null)
     }
     internal Row[] Rows { get; private set; } = Array.Empty<Row>();
     internal JournalFilter Filter { get; private set; }
+    internal bool IncludeOtherItems { get; private set; }
     internal float Offset { get; private set; }
     internal float Viewport { get; private set; }
     internal float Total { get; private set; }
@@ -28,9 +29,10 @@ internal sealed class JournalScrollView(TimeZoneInfo timezone = null)
     internal float Normalized => Maximum == 0 ? 1 : Offset / Maximum;
     internal float VisibleFraction => Total <= 0 ? 1 : Math.Min(1, Viewport / Total);
     internal bool AnchorExpired { get; private set; }
-    internal void Open() { Clear(); Filter = JournalFilter.All; }
+    internal void Open() { Clear(); Filter = JournalFilter.All; IncludeOtherItems = false; }
     internal void Clear() { Rows = Array.Empty<Row>(); Offset = Total = Viewport = 0; AnchorExpired = false; }
     internal void NextFilter() { Filter = (JournalFilter)(((int)Filter + 1) % 4); Rows = Array.Empty<Row>(); Offset = Total = 0; }
+    internal void ToggleOtherItems() { IncludeOtherItems = !IncludeOtherItems; Rows = Array.Empty<Row>(); Offset = Total = 0; }
     internal void Refresh(IEnumerable<JournalEntry> entries, float viewport, Func<JournalEntry, float> measure, float headerHeight)
     {
         if (!(viewport > 0) || float.IsNaN(viewport) || float.IsInfinity(viewport)) throw new ArgumentOutOfRangeException(nameof(viewport));
@@ -61,8 +63,10 @@ internal sealed class JournalScrollView(TimeZoneInfo timezone = null)
         AnchorExpired = anchor != null && retained == null;
         SetOffset(retained == null ? 0 : retained.Y + within * retained.Height);
     }
-    private bool Matches(JournalEntry entry) => Filter == JournalFilter.All || entry.Kind == (Filter switch
-    { JournalFilter.Chat => JournalKind.Chat, JournalFilter.Items => JournalKind.Item, _ => JournalKind.System });
+    private bool Matches(JournalEntry entry) =>
+        (IncludeOtherItems || entry.Kind != JournalKind.Item || entry.RelatedToMe != false) &&
+        (Filter == JournalFilter.All || entry.Kind == (Filter switch
+        { JournalFilter.Chat => JournalKind.Chat, JournalFilter.Items => JournalKind.Item, _ => JournalKind.System }));
     private void SetOffset(float value) => Offset = Math.Max(0, Math.Min(Maximum, value));
     internal void Move(float delta) { SetOffset(Offset + delta); AnchorExpired = false; }
     internal void SetNormalized(float value) { SetOffset(Math.Max(0, Math.Min(1, value)) * Maximum); AnchorExpired = false; }

@@ -15,7 +15,7 @@ internal readonly struct JournalRect(float x, float top, float width, float heig
 
 internal sealed class JournalScrollLayout
 {
-    internal JournalRect Filter, History, Scrollbar, Status, Latest, Input, Send, Suggestion, Next, Use, Help;
+    internal JournalRect Filter, OtherItems, History, Scrollbar, Status, Latest, Input, Send, Suggestion, Next, Use, Help;
     internal float TimeWidth, BodyWidth, Line, Gap;
     internal static float FitScale(float width, float height, float line) => Math.Min(1, Math.Min(width / (line * 35), height / (line * 20)));
     internal JournalScrollLayout(float width, float height, float line, float timeWidth)
@@ -33,7 +33,9 @@ internal sealed class JournalScrollLayout
         Suggestion = new JournalRect(left, Next.Top + Gap + line, content, line);
         Status = new JournalRect(left, Suggestion.Top + Gap + line * 2.25f, content - button - Gap, line * 2.25f);
         Latest = new JournalRect(Send.X, Status.Top, button, row);
-        Filter = new JournalRect(left, height / 2 - line, content, row);
+        var otherWidth = line * 14;
+        Filter = new JournalRect(left, height / 2 - line, content - otherWidth - Gap, row);
+        OtherItems = new JournalRect(left + content - otherWidth, Filter.Top, otherWidth, row);
         var top = Filter.Bottom - Gap;
         History = new JournalRect(left, top, content - line - Gap, top - Status.Top - Gap);
         Scrollbar = new JournalRect(left + content - line, top, line, History.Height);
