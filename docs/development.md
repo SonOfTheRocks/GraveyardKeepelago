@@ -134,11 +134,14 @@ contrast and bitmap glyph appearance are not exercised by these tests.
 ## Journal message input
 
 The reader reuses NativeTextInput and cloned native action buttons for explicit
-Send, filtering, Latest and completion. Enter ends editing and clears the native
-Select key; it does not send. Editing suppresses player-menu shortcuts, including
-the Escape/Tab transition frame. Back releases input focus before closing the menu.
+Send, filtering and Latest. The journal's onSubmit handler follows the reference:
+Enter accepts an open completion candidate, otherwise sends through the current
+composer. Controller Select while editing uses the same path. Other native forms
+keep their default submit behavior. Editing suppresses
+player-menu shortcuts, including the Escape/Tab transition frame. Back dismisses
+an open suggestion list, then releases input focus before closing the menu.
 Reopening binds new button/recall callbacks to the exact composer; old callbacks
-cannot operate its replacement. Tab retains native focus navigation.
+cannot operate its replacement. Tab retains native focus navigation outside the list.
 
 Each composer captures the exact receiver, session, item manager, save object and
 journal identity. Readiness is checked on refresh and immediately before calling
@@ -158,8 +161,8 @@ payload validation, failures and the input focus decision.
 
 ## Journal input history
 
-The focused journal input intercepts unmodified Up/Down in native UIInput.ProcessEvent
-before native caret movement. Other inputs, modified arrows, other keys and key-up
+With completion closed, the focused journal input intercepts unmodified Up/Down
+in native UIInput.ProcessEvent before native caret movement. Other inputs, modified arrows, other keys and key-up
 events retain native behavior. The existing dialog/game shortcut guards still apply.
 Recall uses the current composer's binding guard and never sends. Only successful
 Say returns enter the bounded 100-line input history, with exact whitespace preserved
@@ -183,12 +186,18 @@ Prefix matches precede substring, ordered word-gap and single-typo matches.
 Suggestions preserve exact canonical spelling and Latin accents; control-bearing
 and oversized names cannot become drafts.
 
-Next suggestion cycles the matching list and Use suggestion explicitly replaces
-the draft. No shortcut or automatic send is added; Tab remains focus navigation.
-The current candidate and description appear as literal text in the native reader.
+The native popup, popup layout, key interception and selection model are adapted
+from the implementation in PR #2. It shows up to six literal-text candidates and
+the selected description above the input. Mouse hover/wheel and Up/Down select;
+click, Tab/Enter or controller Select inserts. Selection stops at either end and
+scrolls longer lists. Escape/Back dismisses until the draft/caret changes. Input
+recall stays available with the list closed and does not immediately reopen it.
+An accepted command can immediately offer its arguments; accepting a complete
+argument dismisses the list. Accepting a suggestion does not send it. Enter with
+the list closed sends through the same validated composer as the Send button.
 Only a collapsed caret at the text end allows a replacement. Because NGUI's public
 selection getters return the text end after focus loss, NativeTextInput reads its
-preserved native selection fields when a completion button is selected. Choosing
+preserved native selection fields when a popup row takes focus. Choosing
 a suggestion moves the caret to the new end.
 
 Cached results belong to a specific completion source and draft/caret snapshot.
@@ -196,8 +205,14 @@ Callbacks revalidate the composer, draft, source and displayed candidate before
 applying. Scope loss clears suggestions and the draft; an invalidated composer
 cannot retain text from a late UI update. No suggestion issues a network request,
 publishes a hint or sends text. Tests cover matching, all DLC settings, namespace
-isolation, selections, stale sources/drafts and no-send behavior. Native caret,
-focus, button layout and Harmony wiring remain untested.
+isolation, selections, stale sources/drafts/offered objects, popup bounds, keyboard
+routing, completion-only acceptance and explicit submission. The popup is rebuilt for viewport changes, with
+callbacks bound to the exact composer and popup instance. OnKey interception
+prevents NGUI's duplicate Tab delivery from also moving focus; ProcessEvent runs
+before input-history handling. A submit-frame guard prevents duplicate delivery
+through native onSubmit, key interception and controller handling; Return and
+KeypadEnter share that guard. Modified completion shortcuts keep native behavior.
+Native caret, focus, popup appearance and Harmony wiring remain untested.
 
 ## Technology tree reward previews
 

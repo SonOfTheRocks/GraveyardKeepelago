@@ -12,6 +12,7 @@ internal sealed class JournalHistoryInput : MonoBehaviour
 [HarmonyPatch(typeof(UIInput), nameof(UIInput.ProcessEvent))]
 internal static class JournalHistoryInputPatch
 {
+    [HarmonyPriority(Priority.Last)]
     private static bool Prefix(UIInput __instance, Event ev, ref bool __result)
     {
         var target = __instance.GetComponent<JournalHistoryInput>();

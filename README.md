@@ -53,19 +53,23 @@ focused action, Option1 edits Message and Option2 goes to Latest. Shoulder butto
 cycle native tabs. Back leaves editing first, then closes the menu.
 The latest 200 messages are stored per seed/team/slot in
 `BepInEx/config/GraveyardKeepelago/Journal`.
-Type a single-line message (up to 500 characters) and select **Send** to submit it.
-Enter only ends editing. The same field accepts explicitly typed AP commands.
-While editing Message, **Up/Down** recalls successfully submitted text and restores
-the unfinished draft. Recalled text is sent only by selecting **Send**. The last
+Type a single-line message (up to 500 characters) and press **Enter** or select
+**Send** to submit it. With the suggestion list open, Enter inserts the selected
+suggestion first. The same field accepts explicitly typed AP commands.
+With the suggestion list closed, **Up/Down** recalls submitted text and restores
+the unfinished draft. Submit recalled text with **Enter** or **Send**. The last
 100 distinct consecutive submissions stay in memory across journal reopening;
 disconnecting or leaving/changing the save clears them. They are never stored on disk.
 Unsent drafts are not stored and are discarded on close or connection/save changes.
 Server responses appear in the open journal. If delivery is uncertain, check
 the history, then reopen before retrying; messages are never retried automatically.
-At the end of a command, **Next suggestion** cycles matching commands or names;
-**Use suggestion** replaces the draft with the displayed canonical suggestion.
-Selections and edits in the middle are left alone. Tab keeps its normal focus
-navigation. Choosing a suggestion never sends it; select **Send** separately.
+At the end of a command, a popup lists matching commands or names with a description.
+Use **Up/Down**, mouse hover/wheel, or controller Up/Down to select a result.
+Click, **Tab/Enter**, or controller Select inserts it into the draft.
+**Esc** or controller Back dismisses the list first. Outside the open list, Tab
+keeps normal focus navigation. Selections and edits in the middle are left alone.
+Choosing a suggestion does not send it; press Enter again with the list closed
+or select **Send**. Controller Select follows the same rule while editing Message.
 The **Filter** button cycles **All → Chat → Items → System** within the open
 history. Incoming messages retain the selected filter and draft. Switching filters
 returns to Latest and keeps the message draft.

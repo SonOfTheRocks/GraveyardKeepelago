@@ -71,18 +71,19 @@ public sealed class JournalCompletionTests
     }
 
     [Fact]
-    public void SelectionCyclesAppliesOnlyToTheSameTextAndClears()
+    public void SelectionMovesWithinListAppliesOnlyToTheSameTextAndClears()
     {
         var state = new JournalCompletionState();
         const string text = "!hint sto";
         state.Update(_source, text, text.Length, text.Length, text.Length);
         Assert.Equal("!hint Stone", state.Selected.Value);
-        state.Next(); Assert.Equal("!hint Stone cutter", state.Selected.Value);
+        state.Move(1, 6); Assert.Equal("!hint Stone cutter", state.Selected.Value);
         state.Update(_source, text, text.Length, text.Length, text.Length);
         Assert.Equal("!hint Stone cutter", state.Selected.Value);
         Assert.False(state.TryApply(_source, text + " edited", out _));
         Assert.True(state.TryApply(_source, text, out var value)); Assert.Equal("!hint Stone cutter", value);
-        state.Next(); Assert.Equal("!hint Stone", state.Selected.Value);
+        state.Move(1, 6); Assert.Equal("!hint Stone cutter", state.Selected.Value);
+        state.Move(-1, 6); Assert.Equal("!hint Stone", state.Selected.Value);
         state.Clear(); Assert.Null(state.Selected); Assert.False(state.TryApply(_source, text, out _));
     }
 
@@ -105,7 +106,7 @@ public sealed class JournalCompletionTests
         var active = true;
         var composer = new JournalComposer(() => active, session.Object.Say, _source) { Draft = "!hin" };
         var state = new JournalCompletionState(); state.Update(_source, composer.Draft, 4, 4, 4);
-        state.Next(); composer.ApplyCompletion(state); session.VerifyNoOtherCalls();
+        state.Move(1, 6); composer.ApplyCompletion(state); session.VerifyNoOtherCalls();
         composer.Draft = "!hint sto"; state.Update(_source, composer.Draft, 9, 9, 9);
         active = false; Assert.False(composer.ApplyCompletion(state));
         Assert.Empty(composer.Draft); Assert.Null(state.Selected); session.VerifyNoOtherCalls();

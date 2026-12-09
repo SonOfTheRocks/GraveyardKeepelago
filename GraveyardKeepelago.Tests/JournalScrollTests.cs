@@ -103,9 +103,7 @@ public sealed class JournalScrollTests
         Assert.Equal(layout.Filter.Top, layout.OtherItems.Top);
         Assert.Equal(layout.Filter.Height, layout.OtherItems.Height);
         Assert.True(layout.History.Bottom > layout.Status.Top);
-        Assert.True(layout.Status.Bottom > layout.Suggestion.Top);
-        Assert.True(layout.Suggestion.Bottom > layout.Next.Top);
-        Assert.True(layout.Next.Bottom > layout.Input.Top);
+        Assert.True(layout.Status.Bottom > layout.Input.Top);
         Assert.True(layout.Input.Bottom > layout.Help.Top);
         Assert.True(layout.History.X + layout.History.Width < layout.Scrollbar.X);
         Assert.Equal(layout.History.Height, layout.Scrollbar.Height);

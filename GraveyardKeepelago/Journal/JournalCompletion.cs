@@ -14,6 +14,10 @@ internal sealed class JournalCompletionSuggestion(string value, string descripti
 // Matches this checkout's MultiServer.ClientMessageProcessor. No network actions here.
 internal sealed class JournalCompletion
 {
+    // Same command-to-argument transition as the reference popup in PR #2.
+    internal bool HasParameterSuggestions(string acceptedValue) => acceptedValue != null &&
+        acceptedValue.EndsWith(" ", StringComparison.Ordinal) &&
+        Suggest(acceptedValue, acceptedValue.Length, acceptedValue.Length, acceptedValue.Length).Length > 0;
     private static readonly Dictionary<string, string> Commands = new(StringComparer.OrdinalIgnoreCase)
     {
         ["!help"] = "List server commands",
@@ -94,19 +98,28 @@ internal sealed class JournalCompletionState
 {
     private JournalCompletion _source;
     private string _text;
-    private int _cursor, _start, _end, _index;
+    private int _cursor, _start, _end;
+    private int _revision, _dismissed = -1;
+    internal JournalCompletionSelection Selection { get; } = new();
+    internal JournalCompletionSuggestion[] Suggestions => _suggestions;
+    internal bool CanShow => Selected != null && _dismissed != _revision;
+    internal void Dismiss() => _dismissed = _revision;
     private JournalCompletionSuggestion[] _suggestions = Array.Empty<JournalCompletionSuggestion>();
-    internal JournalCompletionSuggestion Selected => _suggestions.Length == 0 ? null : _suggestions[_index];
-    internal string Display => Selected == null ? "No completion for this text position." :
-        $"Suggestion {_index + 1}/{_suggestions.Length}: {Selected.Value}\n{Selected.Description}";
+    internal JournalCompletionSuggestion Selected => _suggestions.Length == 0 ? null : _suggestions[Selection.Index];
     internal void Update(JournalCompletion source, string text, int cursor, int start, int end)
     {
         if (ReferenceEquals(_source, source) && _text == text && _cursor == cursor && _start == start && _end == end) return;
         _source = source;
-        _text = text; _cursor = cursor; _start = start; _end = end; _index = 0;
+        _text = text; _cursor = cursor; _start = start; _end = end; Selection.Reset(); _revision++;
         _suggestions = source.Suggest(text, cursor, start, end);
     }
-    internal void Next() { if (_suggestions.Length > 0) _index = (_index + 1) % _suggestions.Length; }
+    internal void Move(int delta, int visibleRows) => Selection.Move(delta, _suggestions.Length, visibleRows);
+    internal bool Select(JournalCompletionSuggestion offered, int visibleRows)
+    {
+        var index = Array.IndexOf(_suggestions, offered);
+        if (index < 0 || !CanShow) return false;
+        Selection.Select(index, _suggestions.Length, visibleRows); return true;
+    }
     internal bool TryApply(JournalCompletion source, string current, out string value)
     {
         value = current;
@@ -114,5 +127,5 @@ internal sealed class JournalCompletionState
         value = Selected.Value;
         return true;
     }
-    internal void Clear() { _source = null; _text = null; _suggestions = Array.Empty<JournalCompletionSuggestion>(); _index = 0; }
+    internal void Clear() { _source = null; _text = null; _suggestions = Array.Empty<JournalCompletionSuggestion>(); Selection.Reset(); _revision++; }
 }
