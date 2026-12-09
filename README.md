@@ -39,6 +39,8 @@ show the same placements in their native reward rows. Their OK actions and book
 consumption retain the existing behavior.
 Known Graveyard Keeper rewards use native game icons; other games and unavailable
 icons use the AP icon. Progressive rewards use their first stage as a fixed symbol.
+Permanent buff previews in the technology tree keep their native pixel size,
+capped by the existing icon field.
 
 Open the **Journal** tab next to **Map** in the player menu to read received chat,
 item and system messages. Messages run oldest to newest, grouped under local-date

@@ -214,6 +214,29 @@ through native onSubmit, key interception and controller handling; Return and
 KeypadEnter share that guard. Modified completion shortcuts keep native behavior.
 Native caret, focus, popup appearance and Harmony wiring remain untested.
 
+## Permanent buff preview size
+
+BuffResearchIconGeometry and TechnologyBuffIconPatch reuse the implementation from
+PR #2. The geometry scales native sprite dimensions by pixelSize, caps them to
+the existing icon box without enlargement, and preserves the center for the
+widget's pivot. The native CraftItemPerkGUI.DrawBuff path uses MakePixelPerfect;
+the preview applies the reference's bounded sizing without changing assets.
+
+The patch targets the current data-based TechTreeGUIUnlockItem.Draw overload.
+RewardPreviewIcons records whether an enabled local permanent_buff grant actually
+resolved a native icon and which TechnologyRewardPreviews feed created the data.
+Only data from the exact current feed and rows beneath TechTreeGUIItem are fitted.
+Foreign/unknown/disabled rewards, AP fallback icons, vanilla rows and book/quest
+reward dialogs keep their existing sizing. No placement requests or checks are
+added. The existing aspect-ratio patch remains in use.
+
+Each reused row restores its captured width, height and position before drawing.
+Feed changes and clearing save checks restore affected tree rows and release
+their sizing snapshots; plugin teardown follows the same cleanup before unpatching.
+Tests cover reference geometry, pivots, invalid dimensions, grant eligibility,
+disabled definitions, fallback metadata and replacement feeds. Actual native
+rendering and widget reuse/cleanup are not exercised by these unit tests.
+
 ## Technology tree reward previews
 
 The tree uses the shared technology catalog and only the validated slot's active
