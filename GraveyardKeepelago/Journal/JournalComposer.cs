@@ -3,6 +3,8 @@ using System.Linq;
 
 namespace GraveyardKeepelago.Journal;
 
+internal enum JournalSubmitResult { Ignored, Completed, Sent }
+
 internal sealed class JournalComposer
 {
     internal const int Limit = 500;
@@ -12,7 +14,7 @@ internal sealed class JournalComposer
     private bool _invalid, _busy, _uncertain;
     internal JournalCompletion Completion { get; }
     internal string Draft { get; set; } = string.Empty;
-    internal string Status { get; private set; } = "Select Send to submit a message.";
+    internal string Status { get; private set; } = "Enter or Send submits; an open suggestion is inserted first.";
     internal bool CanSend => !_invalid && !_busy && !_uncertain && Valid(Draft);
     internal bool CanEdit => !_invalid && !_busy && !_uncertain;
     internal JournalComposer(Func<bool> current, Action<string> send, JournalCompletion completion = null, JournalInputHistory history = null)
@@ -35,6 +37,9 @@ internal sealed class JournalComposer
         Draft = value;
         return true;
     }
+    internal JournalSubmitResult SubmitInput(JournalCompletionState state, bool popupOpen) => popupOpen
+        ? ApplyCompletion(state) ? JournalSubmitResult.Completed : JournalSubmitResult.Ignored
+        : Send() ? JournalSubmitResult.Sent : JournalSubmitResult.Ignored;
     private static bool Valid(string text) => !string.IsNullOrWhiteSpace(text) && text.Length <= Limit && !text.Any(char.IsControl);
     internal void Refresh()
     {

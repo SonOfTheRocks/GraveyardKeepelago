@@ -60,4 +60,54 @@ public sealed class JournalPopupInputTests
     [InlineData("!help ", false)] [InlineData("!hint Stone", false)]
     public void AcceptedCommandsOfferArgumentsOnlyWhenAvailable(string accepted, bool expected)
         => Assert.Equal(expected, new JournalCompletion(["Stone"], ["Church"]).HasParameterSuggestions(accepted));
+
+    [Fact]
+    public void EnterCompletesCommandsAndArgumentsBeforeSendingTheCompletedDraft()
+    {
+        var sent = new List<string>(); var source = new JournalCompletion(["Stone"], []);
+        var composer = new JournalComposer(() => true, sent.Add, source) { Draft = "!hin" };
+        var state = new JournalCompletionState(); state.Update(source, composer.Draft, 4, 4, 4);
+        Assert.Equal(JournalSubmitResult.Completed, composer.SubmitInput(state, true));
+        Assert.Equal("!hint ", composer.Draft); Assert.Empty(sent);
+        state.Update(source, composer.Draft, 6, 6, 6);
+        Assert.Equal(JournalSubmitResult.Completed, composer.SubmitInput(state, true));
+        Assert.Equal("!hint Stone", composer.Draft); Assert.Empty(sent);
+        state.Dismiss();
+        Assert.Equal(JournalSubmitResult.Sent, composer.SubmitInput(state, false));
+        Assert.Equal("!hint Stone", Assert.Single(sent)); Assert.Empty(composer.Draft);
+        Assert.Equal(JournalSubmitResult.Ignored, composer.SubmitInput(state, false)); Assert.Single(sent);
+    }
+
+    [Fact]
+    public void EnterWithoutAnOpenListSendsTheExactTextAndKeepsValidation()
+    {
+        var sent = new List<string>(); var composer = new JournalComposer(() => true, sent.Add) { Draft = "  Crème [text]  " };
+        var state = new JournalCompletionState();
+        Assert.Equal(JournalSubmitResult.Sent, composer.SubmitInput(state, false));
+        Assert.Equal("  Crème [text]  ", Assert.Single(sent));
+        composer.Draft = "line\nbreak";
+        Assert.Equal(JournalSubmitResult.Ignored, composer.SubmitInput(state, false)); Assert.Single(sent);
+    }
+
+    [Theory]
+    [InlineData(true)] [InlineData(false)]
+    public void EnterCannotUseAnInvalidatedSessionForCompletionOrSending(bool popupOpen)
+    {
+        var source = new JournalCompletion(["Stone"], []); var state = new JournalCompletionState(); var sent = new List<string>();
+        var composer = new JournalComposer(() => false, sent.Add, source) { Draft = "!hin" };
+        state.Update(source, composer.Draft, 4, 4, 4);
+        Assert.Equal(JournalSubmitResult.Ignored, composer.SubmitInput(state, popupOpen));
+        Assert.Empty(sent); Assert.Empty(composer.Draft);
+    }
+
+    [Fact]
+    public void AnUnusableOpenSuggestionNeverFallsThroughToSending()
+    {
+        var source = new JournalCompletion(["Stone"], []); var other = new JournalCompletion(["Other"], []);
+        var sent = new List<string>(); var state = new JournalCompletionState();
+        var composer = new JournalComposer(() => true, sent.Add, source) { Draft = "!hint " };
+        state.Update(other, composer.Draft, 6, 6, 6);
+        Assert.Equal(JournalSubmitResult.Ignored, composer.SubmitInput(state, true));
+        Assert.Empty(sent); Assert.Equal("!hint ", composer.Draft);
+    }
 }

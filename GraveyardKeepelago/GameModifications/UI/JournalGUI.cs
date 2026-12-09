@@ -169,6 +169,9 @@ internal sealed class JournalGUI : BaseGameGUI
     {
         _key = _history.Key; _composer = _createComposer(); _scroll.Open(); _completion.Clear(); _input.Value = string.Empty;
         var expected = _composer;
+        // The reference journal owns onSubmit; other native input forms keep their default.
+        _input.Input.onSubmit.Clear();
+        _input.Input.onSubmit.Add(new EventDelegate((EventDelegate.Callback)(() => SubmitInput(expected))));
         foreach (var binding in _bindings)
         {
             Action action = () => { if (Current() && ReferenceEquals(_composer, expected)) binding.Action(); };
@@ -203,6 +206,7 @@ internal sealed class JournalGUI : BaseGameGUI
                     if (!LazyInput.GetKeyDown(pair.Item1)) continue;
                     var handled = HandleCompletionKey(_input.GameObject, pair.Item2);
                     if (!handled && pair.Item1 == GameKey.Back) _input.Input.isSelected = false;
+                    if (!handled && pair.Item1 == GameKey.Select) SubmitInput(_composer);
                     if (!handled && (pair.Item1 == GameKey.Up || pair.Item1 == GameKey.Down))
                         _input.GameObject.GetComponent<JournalHistoryInput>().Move(pair.Item1 == GameKey.Up ? -1 : 1);
                     LazyInput.ClearKeyDown(pair.Item1);
@@ -253,13 +257,28 @@ internal sealed class JournalGUI : BaseGameGUI
     {
         if (!Current()) return;
         _composer.Draft = _input.Value; _composer.Refresh(); _input.Value = _composer.Draft; RefreshControls();
-        if (!_popup.Visible || !_completion.Select(offered, _popup.VisibleRows) || !_composer.ApplyCompletion(_completion)) return;
+        if (!_popup.Visible || !_completion.Select(offered, _popup.VisibleRows) ||
+            _composer.SubmitInput(_completion, true) != JournalSubmitResult.Completed) return;
         _input.Value = _composer.Draft; _input.Input.isSelected = true; _input.MoveCaretToEnd(); RefreshControls();
         if (!_composer.Completion.HasParameterSuggestions(_input.Value)) { _completion.Dismiss(); _popup.Hide(); }
         _editFrame = Time.frameCount;
     }
+    private void SubmitInput(JournalComposer expected)
+    {
+        if (!Current() || !ReferenceEquals(_composer, expected) || _completionFrame == Time.frameCount) return;
+        RefreshControls();
+        if (_popup.Visible) AcceptCompletion(_completion.Selected);
+        else
+        {
+            _composer.Draft = _input.Value; _composer.SubmitInput(_completion, false);
+            _input.Value = _composer.Draft; RefreshControls();
+        }
+        _completionFrame = _editFrame = Time.frameCount; _completionKey = KeyCode.Return;
+        LazyInput.ClearKeyDown(GameKey.Select);
+    }
     internal static bool HandleCompletionKey(GameObject owner, KeyCode key, EventModifiers modifiers = EventModifiers.None)
     {
+        if (key == KeyCode.KeypadEnter) key = KeyCode.Return;
         var view = _current;
         if (view == null || !view.Current() || owner != view._input.GameObject) return false;
         if (JournalCompletionKeyPolicy.Action(true, true, key, modifiers) == JournalCompletionKey.None) return false;
