@@ -12,7 +12,7 @@ internal sealed class JournalComposer
     private bool _invalid, _busy, _uncertain;
     internal JournalCompletion Completion { get; }
     internal string Draft { get; set; } = string.Empty;
-    internal string Status { get; private set; } = "Select Send to submit a message. Enter only ends editing.";
+    internal string Status { get; private set; } = "Select Send to submit a message.";
     internal bool CanSend => !_invalid && !_busy && !_uncertain && Valid(Draft);
     internal bool CanEdit => !_invalid && !_busy && !_uncertain;
     internal JournalComposer(Func<bool> current, Action<string> send, JournalCompletion completion = null, JournalInputHistory history = null)

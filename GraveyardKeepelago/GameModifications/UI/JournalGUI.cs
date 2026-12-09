@@ -23,9 +23,13 @@ internal sealed class JournalGUI : BaseGameGUI
     private Transform _viewport, _staging;
     private UIPanel _clip;
     private UIWidget _background;
-    private UILabel _measure, _status, _suggestion, _empty;
+    private UILabel _measure, _status, _empty;
     private NativeTextInput _input;
-    private NativeActionButton _send, _filter, _otherItems, _latest, _next, _use;
+    private NativeActionButton _send, _filter, _otherItems, _latest;
+    private JournalCompletionPopup _popup;
+    private object _popupToken;
+    private int _completionFrame = -1;
+    private KeyCode _completionKey;
     private UIScrollBar _bar;
     private bool _sync;
     private float _width, _height;
@@ -62,9 +66,8 @@ internal sealed class JournalGUI : BaseGameGUI
         UIEventListener.Get(view).onScroll = (_, amount) => Move(-amount * _layout.Line * 8);
         UIEventListener.Get(view).onDrag = (_, delta) => Move(delta.y * UIRoot.GetPixelSizeAdjustment(gameObject));
         _empty = Label(_viewport, "No messages in this view.", 11);
-        _status = Label(transform, "", 10); _suggestion = Label(transform, "", 10);
+        _status = Label(transform, "", 10);
         _status.overflowMethod = UILabel.Overflow.ClampContent; _status.maxLineCount = 2;
-        _suggestion.overflowMethod = UILabel.Overflow.ClampContent; _suggestion.maxLineCount = 1;
         var help = Label(transform, "Wheel/drag: scroll · PgUp/PgDn · End: latest · Message Up/Down: recall", 10);
         help.overflowMethod = UILabel.Overflow.ClampContent; help.maxLineCount = 1;
         _input = new NativeTextInput(_prototypes, transform, false, 20);
@@ -75,7 +78,6 @@ internal sealed class JournalGUI : BaseGameGUI
         _filter = Button("Filter: All", () => { if (!Current()) return; _scroll.NextFilter(); Rebuild(); });
         _otherItems = Button("Other items: off", () => { if (!Current()) return; _scroll.ToggleOtherItems(); Rebuild(); });
         _latest = Button("Latest", () => { if (!Current()) return; _scroll.Latest(); DrawRows(); });
-        _next = Button("Next suggestion", () => Complete(false)); _use = Button("Use suggestion", () => Complete(true));
         var inputNav = _input.GameObject.AddComponent<UIKeyNavigation>(); inputNav.constraint = UIKeyNavigation.Constraint.Explicit;
         var controls = GetComponentsInChildren<UIKeyNavigation>(true);
         for (var index = 0; index < controls.Length; index++) controls[index].onTab = controls[(index + 1) % controls.Length].gameObject;
@@ -127,11 +129,12 @@ internal sealed class JournalGUI : BaseGameGUI
         _clip.baseClipRegion = new Vector4(0, 0, _layout.History.Width, _layout.History.Height);
         _viewport.GetComponent<BoxCollider2D>().size = new Vector2(_layout.History.Width, _layout.History.Height);
         Place(_empty, new JournalRect(-_layout.History.Width / 2, _layout.History.Height / 2, _layout.History.Width, _layout.Line));
-        Place(_status, _layout.Status); Place(_suggestion, _layout.Suggestion); Place(_help, _layout.Help);
+        Place(_status, _layout.Status); Place(_help, _layout.Help);
         _input.Place(_layout.Input.X, _layout.Input.Top, _layout.Input.Width, _layout.Input.Height);
-        Place(_send, _layout.Send); Place(_filter, _layout.Filter); Place(_latest, _layout.Latest); Place(_next, _layout.Next); Place(_use, _layout.Use);
+        Place(_send, _layout.Send); Place(_filter, _layout.Filter); Place(_latest, _layout.Latest);
         Place(_otherItems, _layout.OtherItems);
         PlaceScrollbar(); _heights.Clear();
+        RebuildPopup();
         if (_composer != null) Rebuild();
     }
     private static void Place(UILabel label, JournalRect bounds)
@@ -177,8 +180,9 @@ internal sealed class JournalGUI : BaseGameGUI
         {
             if (!Current() || !ReferenceEquals(_composer, expected)) return;
             _composer.Draft = _input.Value; _composer.Recall(direction); _input.Value = _composer.Draft;
-            _input.MoveCaretToEnd(); RefreshControls();
+            _input.MoveCaretToEnd(); RefreshControls(); _completion.Dismiss(); _popup.Hide();
         };
+        RebuildPopup(); _completionFrame = -1;
         base.Open(); _current = this; Align(); Rebuild(); RefreshControls(); gamepad_controller.ReinitItems(true);
     }
     public override void Update()
@@ -188,10 +192,22 @@ internal sealed class JournalGUI : BaseGameGUI
         Align();
         if (_revision != _history.Revision) Rebuild();
         _composer.Draft = _input.Value; _composer.Refresh(); _input.Value = _composer.Draft;
+        RefreshControls();
         if (Editing)
         {
             if (_input.Input.isSelected) _editFrame = Time.frameCount;
-            if (for_gamepad && LazyInput.GetKeyDown(GameKey.Back)) { _input.Input.isSelected = false; LazyInput.ClearKeyDown(GameKey.Back); }
+            if (for_gamepad)
+            {
+                foreach (var pair in new[] { (GameKey.Up, KeyCode.UpArrow), (GameKey.Down, KeyCode.DownArrow), (GameKey.Select, KeyCode.Return), (GameKey.Back, KeyCode.Escape) })
+                {
+                    if (!LazyInput.GetKeyDown(pair.Item1)) continue;
+                    var handled = HandleCompletionKey(_input.GameObject, pair.Item2);
+                    if (!handled && pair.Item1 == GameKey.Back) _input.Input.isSelected = false;
+                    if (!handled && (pair.Item1 == GameKey.Up || pair.Item1 == GameKey.Down))
+                        _input.GameObject.GetComponent<JournalHistoryInput>().Move(pair.Item1 == GameKey.Up ? -1 : 1);
+                    LazyInput.ClearKeyDown(pair.Item1);
+                }
+            }
             LazyInput.ClearKeyDown(GameKey.Back);
             LazyInput.ClearKeyDown(GameKey.Select);
         }
@@ -209,24 +225,53 @@ internal sealed class JournalGUI : BaseGameGUI
     }
     private void RefreshControls()
     {
+        _composer.Draft = _input.Value; _composer.Refresh(); _input.Value = _composer.Draft;
         _input.SetEditable(_composer.CanEdit); _send.SetEnabled(_composer.CanSend);
         var selection = _input.ReadSelection();
         if (_composer.CanEdit) _completion.Update(_composer.Completion, _input.Value, selection.Cursor, selection.Start, selection.End); else _completion.Clear();
-        _suggestion.text = _completion.Display; _next.SetEnabled(_completion.Selected != null); _use.SetEnabled(_completion.Selected != null);
+        if (_completion.CanShow && (_input.Input.isSelected || _popup.ContainsPointer)) _popup.Show(_completion.Suggestions, _completion.Selection);
+        else _popup.Hide();
         _filter.SetText("Filter: " + _scroll.Filter); _latest.SetEnabled(!_scroll.AtLatest);
         _otherItems.SetText("Other items: " + (_scroll.IncludeOtherItems ? "on" : "off"));
         _status.text = _scroll.AnchorExpired ? "Earlier entry left history; showing oldest available." : _composer.Status;
         _help.text = for_gamepad ? "Up/Down: scroll · Left/Right: actions · " + GameKeyTip.GetIcon(GameKey.Option1) + " Message · " + GameKeyTip.GetIcon(GameKey.Option2) + " Latest" :
             "Wheel/drag: scroll · PgUp/PgDn · End: latest · Message Up/Down: recall";
+        if (_popup.Visible) _help.text = for_gamepad ? "Up/Down: suggestions · Select: insert · Back: dismiss" : "Up/Down: suggestions · Tab/Enter: insert · Esc: dismiss";
     }
-    private void Complete(bool apply)
+    private void RebuildPopup()
+    {
+        _popup?.Dispose(); var token = _popupToken = new object(); var expected = _composer;
+        bool Valid() => Current() && ReferenceEquals(_composer, expected) && ReferenceEquals(_popupToken, token);
+        _popup = new JournalCompletionPopup(_prototypes, transform, new JournalPopupLayout(_layout, _layout.Line),
+            GetComponent<UIPanel>().depth + 3,
+            offered => { if (!Valid()) return; RefreshControls(); if (_completion.Select(offered, _popup.VisibleRows)) RefreshControls(); },
+            offered => { if (Valid()) AcceptCompletion(offered); },
+            delta => { if (!Valid()) return; RefreshControls(); if (_completion.CanShow) _completion.Move(delta, _popup.VisibleRows); RefreshControls(); });
+        _completion.Selection.Select(_completion.Selection.Index, _completion.Suggestions.Length, _popup.VisibleRows);
+    }
+    private void AcceptCompletion(JournalCompletionSuggestion offered)
     {
         if (!Current()) return;
-        var offered = _completion.Selected; _composer.Draft = _input.Value; _composer.Refresh(); RefreshControls();
-        if (apply && ReferenceEquals(offered, _completion.Selected) && _composer.ApplyCompletion(_completion))
-        { _input.Value = _composer.Draft; _input.MoveCaretToEnd(); }
-        else if (!apply && _composer.CanEdit) _completion.Next();
-        RefreshControls();
+        _composer.Draft = _input.Value; _composer.Refresh(); _input.Value = _composer.Draft; RefreshControls();
+        if (!_popup.Visible || !_completion.Select(offered, _popup.VisibleRows) || !_composer.ApplyCompletion(_completion)) return;
+        _input.Value = _composer.Draft; _input.Input.isSelected = true; _input.MoveCaretToEnd(); RefreshControls();
+        if (!_composer.Completion.HasParameterSuggestions(_input.Value)) { _completion.Dismiss(); _popup.Hide(); }
+        _editFrame = Time.frameCount;
+    }
+    internal static bool HandleCompletionKey(GameObject owner, KeyCode key, EventModifiers modifiers = EventModifiers.None)
+    {
+        var view = _current;
+        if (view == null || !view.Current() || owner != view._input.GameObject) return false;
+        if (JournalCompletionKeyPolicy.Action(true, true, key, modifiers) == JournalCompletionKey.None) return false;
+        if (view._completionFrame == Time.frameCount && view._completionKey == key) return true;
+        view.RefreshControls();
+        var action = JournalCompletionKeyPolicy.Action(view._input.Input.isSelected, view._popup.Visible, key, modifiers);
+        if (action == JournalCompletionKey.None) return false;
+        if (action == JournalCompletionKey.Accept) view.AcceptCompletion(view._completion.Selected);
+        else if (action == JournalCompletionKey.Dismiss) { view._completion.Dismiss(); view._popup.Hide(); }
+        else view._completion.Move(action == JournalCompletionKey.Previous ? -1 : 1, view._popup.VisibleRows);
+        view._completionFrame = view._editFrame = Time.frameCount; view._completionKey = key;
+        view.RefreshControls(); return true;
     }
     private void Rebuild()
     {
@@ -289,6 +334,7 @@ internal sealed class JournalGUI : BaseGameGUI
     {
         _input.Input.isSelected = false; _composer?.Close(); _composer = null; _key = null; _input.Value = string.Empty;
         _completion.Clear(); _scroll.Clear(); _heights.Clear(); if (_current == this) _current = null;
+        _popup?.Hide(); _popupToken = null;
         if (CanUseGameCallbacks) base.Hide(play_hide_sound);
         else
         {
@@ -298,5 +344,5 @@ internal sealed class JournalGUI : BaseGameGUI
             if (gamepad_controller != null) gamepad_controller.Disable();
         }
     }
-    private void OnDestroy() { if (_current == this) _current = null; }
+    private void OnDestroy() { _popupToken = null; if (_current == this) _current = null; }
 }
