@@ -7,17 +7,26 @@ namespace GraveyardKeepelago.Technologies;
 
 internal static class RewardPreviewIcons
 {
-    private static readonly ConditionalWeakTable<TechUnlock.TechUnlockData, object> Previews = new();
+    private sealed class Preview(TechnologyRewardPreviews feed, bool nativeBuff)
+    {
+        internal bool IsCurrentBuff(TechnologyRewardPreviews current) => nativeBuff && feed != null && ReferenceEquals(feed, current);
+    }
+    private static readonly ConditionalWeakTable<TechUnlock.TechUnlockData, Preview> Previews = new();
     internal static bool IsPreview(TechUnlock.TechUnlockData data) => data != null && Previews.TryGetValue(data, out _);
+    internal static bool IsCurrentPermanentBuff(TechUnlock.TechUnlockData data, TechnologyRewardPreviews current) =>
+        data != null && Previews.TryGetValue(data, out var preview) && preview.IsCurrentBuff(current);
+    internal static void Mark(TechUnlock.TechUnlockData data, TechnologyRewardPreviews feed, bool nativeBuff) =>
+        Previews.Add(data, new Preview(feed, nativeBuff));
     internal static TechUnlock.TechUnlockData Data(string name, string description, RewardPlacement placement, TechnologyRewardPreviews feed)
     {
         var policy = feed?.Icons;
+        var native = policy?.Resolve(placement, (kind, id) => Read(kind, id, policy));
         var data = new TechUnlock.TechUnlockData
         {
             name = name, description = description,
-            sprite = policy?.Resolve(placement, (kind, id) => Read(kind, id, policy)) ?? APSpriteLoader.GetSprite("archipelago_32x32"),
+            sprite = native ?? APSpriteLoader.GetSprite("archipelago_32x32"),
         };
-        Previews.Add(data, new object());
+        Mark(data, feed, native != null && policy.IsLocalPermanentBuff(placement));
         return data;
     }
 
