@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Archipelago.MultiClient.Net.Helpers;
 using Archipelago.MultiClient.Net.MessageLog.Messages;
+using Archipelago.MultiClient.Net.MessageLog.Parts;
 
 namespace GraveyardKeepelago.Journal;
 
@@ -15,6 +16,7 @@ internal sealed class JournalEntry
     public string TransferKey { get; set; }
     public JournalKind Kind { get; set; }
     public bool? RelatedToMe { get; set; }
+    public List<JournalPart> Parts { get; set; }
 }
 
 // One subscription per actual network session. Network callbacks never touch Unity or storage.
@@ -41,26 +43,36 @@ internal sealed class JournalInbox : IDisposable
             var key = transfer != null && !(message is HintItemSendLogMessage) && !(message is ItemCheatLogMessage) && transfer.Item.LocationId >= 0
                 ? $"{transfer.Sender.Team}:{transfer.Sender.Slot}:{transfer.Receiver.Slot}:{transfer.Item.LocationId}:{transfer.Item.ItemId}" : null;
             var kind = Classify(message);
-            Capture(string.Concat(message.Parts.Take(256).Select(part => part.Text)), key, kind,
-                kind == JournalKind.Item ? transfer.IsRelatedToActivePlayer : (bool?)null);
+            var parts = message.Parts.Take(JournalPresentation.PartLimit).Select(part => new JournalPart
+            {
+                Text = part.Text ?? string.Empty,
+                Role = part is ItemMessagePart ? JournalRole.Item : part is PlayerMessagePart ? JournalRole.Player : JournalRole.Text,
+                Flags = part is ItemMessagePart item ? item.Flags : 0,
+            }).ToList();
+            Capture(string.Concat(parts.Select(part => part.Text)), key, kind,
+                kind == JournalKind.Item ? transfer.IsRelatedToActivePlayer : (bool?)null, parts);
         }
         catch (Exception) { /* A malformed presentation message must not interrupt the network receiver. */ }
     }
     internal static JournalKind Classify(LogMessage message) => message is ChatLogMessage || message is ServerChatLogMessage
         ? JournalKind.Chat : message is ItemSendLogMessage && !(message is HintItemSendLogMessage) ? JournalKind.Item : JournalKind.System;
-    internal void Capture(string text, string transferKey = null, JournalKind kind = JournalKind.Uncategorized, bool? relatedToMe = null)
+    internal void Capture(string text, string transferKey = null, JournalKind kind = JournalKind.Uncategorized, bool? relatedToMe = null, List<JournalPart> parts = null)
     {
         lock (_gate)
         {
             if (_disposed || string.IsNullOrWhiteSpace(text)) return;
+            var original = text.Replace("\r", "");
             text = _redact(text).Replace("\r", "");
+            // Redact the whole message first, including credentials split across SDK parts.
+            if (text != original || parts != null && string.Concat(parts.Select(part => part.Text)).Replace("\r", "") != original) parts = null;
             if (text.Length > TextLimit)
             {
                 var length = char.IsHighSurrogate(text[TextLimit - 1]) ? TextLimit - 1 : TextLimit;
                 text = text.Substring(0, length);
             }
             if (_pending.Count == Limit) _pending.Dequeue();
-            _pending.Enqueue(new JournalEntry { Time = DateTimeOffset.UtcNow, Text = text, TransferKey = transferKey, Kind = kind, RelatedToMe = relatedToMe });
+            _pending.Enqueue(new JournalEntry { Time = DateTimeOffset.UtcNow, Text = text, TransferKey = transferKey, Kind = kind,
+                RelatedToMe = relatedToMe, Parts = JournalPresentation.Trim(parts, text) });
         }
     }
     internal JournalEntry[] Drain()

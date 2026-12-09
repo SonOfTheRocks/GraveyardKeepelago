@@ -109,6 +109,28 @@ daylight-saving clock changes and header/message anchoring. Actual layout,
 clipping, input focus, scrollbar drag and controller transitions are not exercised
 by the automated tests.
 
+## Journal colors
+
+Capture snapshots up to 256 SDK message parts with Text/Player/Item roles and item
+flags. Player names use FFE0A0; items use the dark-background AP palette with
+Advancement, NeverExclude, Trap, then filler precedence. Custom network color
+commands are ignored. Parts are optional additive archive metadata, validated for
+role/flag values, count/length bounds and exact concatenation to the stored Text.
+Older entries without parts remain plain; invalid archived parts preserve the
+file through the existing load-error path. The archive version stays unchanged.
+
+Credential redaction runs across the entire message before truncation. If it
+changes text, parts are discarded so unredacted fragments cannot reach storage.
+CR normalization and surrogate-safe truncation keep stored text and parts aligned;
+surrogate pairs spanning part boundaries fall back to plain text. Formatting
+replaces network square brackets with fullwidth brackets before adding only
+constant, balanced NGUI color scopes. Plain/older entries are escaped too. Only
+message-body and measurement labels enable encoding; headings, timestamps, input
+and status remain literal. Measurement uses the same formatted body as rendering.
+Tests cover SDK roles/spacing/flags, palette precedence, markup injection, split
+credentials, truncation, Unicode and archive roundtrips/rejection. Native color
+contrast and bitmap glyph appearance are not exercised by these tests.
+
 ## Journal message input
 
 The reader reuses NativeTextInput and cloned native action buttons for explicit

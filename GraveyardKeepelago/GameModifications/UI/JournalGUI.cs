@@ -236,7 +236,7 @@ internal sealed class JournalGUI : BaseGameGUI
         _scroll.Refresh(_history.Entries, _layout.History.Height, entry =>
         {
             if (_heights.TryGetValue(entry, out var height)) return height;
-            _measure.text = entry.Text; _measure.ProcessText();
+            _measure.supportEncoding = true; _measure.text = JournalPresentation.Format(entry); _measure.ProcessText();
             return _heights[entry] = Mathf.Max(_layout.Line, _measure.printedSize.y) + _layout.Gap;
         }, _layout.Line + _layout.Gap);
         DrawRows();
@@ -260,7 +260,8 @@ internal sealed class JournalGUI : BaseGameGUI
             Place(body, new JournalRect(-_layout.History.Width / 2 + (row.IsDayHeader ? 0 : _layout.TimeWidth + _layout.Gap),
                 y, row.IsDayHeader ? _layout.History.Width : _layout.BodyWidth, row.Height));
             Place(time, new JournalRect(-_layout.History.Width / 2 + _layout.TimeWidth, y, _layout.TimeWidth, _layout.Line));
-            body.text = row.IsDayHeader ? row.Caption : row.Entry.Text;
+            body.supportEncoding = !row.IsDayHeader;
+            body.text = row.IsDayHeader ? row.Caption : JournalPresentation.Format(row.Entry);
             time.gameObject.SetActive(!row.IsDayHeader);
             time.text = row.IsDayHeader ? string.Empty : row.TimeCaption;
         }
