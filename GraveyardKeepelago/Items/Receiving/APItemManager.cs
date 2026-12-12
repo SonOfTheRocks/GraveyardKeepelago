@@ -21,6 +21,7 @@ internal sealed class APItemManager
     private IReadOnlyList<NetworkItem> _processedHistory;
     private float _retryAt;
     private string _lastError;
+    private readonly Func<int, string> _senderName;
 
     internal enum ProcessingResult
     {
@@ -32,10 +33,11 @@ internal sealed class APItemManager
     public bool HasPendingGrant => _pendingReceipt != null;
     internal ItemNotificationQueue Notifications { get; } = new();
 
-    public APItemManager(SaveProgress progress, Func<string, int, IItemGrant> createGrant)
+    public APItemManager(SaveProgress progress, Func<string, int, IItemGrant> createGrant, Func<int, string> senderName = null)
     {
         _progress = progress;
         _createGrant = createGrant;
+        _senderName = senderName;
         _counts = progress.Data.Receipts.GroupBy(receipt => receipt.Name, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
     }
@@ -198,7 +200,14 @@ internal sealed class APItemManager
                 throw;
             }
             _counts[name] = previousReceipts + 1;
-            Notifications.Enqueue(receipt.Name);
+            string sender = null;
+            if (item.Player > 0 && item.Player != _progress.Identity.Slot)
+            {
+                try { sender = _senderName?.Invoke(item.Player); }
+                catch (Exception) { /* Presentation lookup cannot interrupt a confirmed grant. */ }
+            }
+            Notifications.Enqueue(new ItemNotification(receipt.Name,
+                ItemNotification.ReceiptSourceText(item.Player, sender, _progress.Identity.Slot), item.Flags));
         }
 
         return ProcessingResult.Finished;

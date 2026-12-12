@@ -346,10 +346,32 @@ and are not exercised by these tests.
 
 ## Received-item HUD
 
-Each versioned item receiver owns its notification queue. A name is queued only
+The notification HUD uses the color/name formatting and source-text cases from
+PR #2. The heading is You found for the local sender, The server sent you for
+nonpositive sender IDs, or the sending player's alias. A missing/failed alias
+lookup uses Another player sent you. The alias lookup captures the receiving
+manager's original session, and presentation failures do not interrupt delivery.
+
+After the existing successful receipt-store boundary, the manager snapshots the
+source heading and the original indexed NetworkItem flags into an immutable HUD
+notification. Pending/retried/failed storage does not publish it; confirmed replay
+does not recreate it. No receipt identity or save schema changes are involved.
+The queue retains its existing ownership, limits, pacing and visibility guards.
+
+ApItemPresentation reuses the reference AP palette/precedence and balanced color
+scopes. Journal colors delegate to the same palette. Both heading and item text
+are escaped before local markup is added; the HUD enables encoding only for that
+formatted output and keeps the native label gradient disabled. Native fonts and
+assets are reused. Tests cover palette flags, all heading cases, markup, metadata
+snapshots, lookup failure and final-store failure alongside existing queue/replay
+tests. Actual native contrast, wrapping and live sender lookup are not exercised
+in-game by the unit tests.
+
+
+Each versioned item receiver owns its notification queue. A notification is queued only
 after the receipt and any pending trap have been stored successfully. Replayed
 receipts, pending grants, retries and failed writes do not enqueue messages.
-The HUD uses cloned native NGUI bitmap labels with literal text and no input.
+The HUD uses cloned native NGUI bitmap labels with escaped network text, local AP color scopes and no input.
 It shows at most four messages; up to 128 pending messages are retained, with
 older pending messages discarded if a larger batch arrives. The persistent item
 receipt history is unaffected by this presentation limit.

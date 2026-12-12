@@ -413,9 +413,53 @@ public sealed class APItemManagerReceiptTests
         });
         Assert.Single(SaveProgress.Bind(records, Identity, newSave: false).Data.Receipts);
         manager.Notifications.Update(0, true);
-        Assert.Equal("You received:\nItem 1", Assert.Single(manager.Notifications.Visible).Text);
+        Assert.Equal("You found:\nItem 1", Assert.Single(manager.Notifications.Visible).Text);
         Assert.Empty(other.Notifications.Visible);
         Assert.Equal(0, other.Notifications.PendingCount);
+    }
+
+    [Fact]
+    public void ConfirmedReceiptsSnapshotTheirOwnFlagsAndSenderEvenWhenNamesMatch()
+    {
+        var save = SaveProgress.Bind(new List<string>(), Identity, newSave: true);
+        var aliases = new Dictionary<int, string> { [2] = "René[00]", [3] = "Other" };
+        var manager = new APItemManager(save, (name, stage) => new TestGrant(name, stage), id => aliases[id]);
+        var first = Item(1, player: 2); first.Flags = global::Archipelago.MultiClient.Net.Enums.ItemFlags.Advancement;
+        var second = Item(1, player: 3); second.Flags = global::Archipelago.MultiClient.Net.Enums.ItemFlags.Trap;
+        Process(manager, [first, second], Ready, Name, Applied);
+        aliases[2] = aliases[3] = "changed";
+        first.Flags = second.Flags = 0;
+        for (var index = 0; index < 15; index++) manager.Notifications.Update(0.1f, true);
+        Assert.Equal(2, manager.Notifications.Visible.Count);
+        Assert.Equal("René[00] sent you:\nItem 1", manager.Notifications.Visible[0].Text);
+        Assert.Contains("[AF99EF]Item 1", manager.Notifications.Visible[0].Notification.HudText);
+        Assert.Contains("René［00］", manager.Notifications.Visible[0].Notification.HudText);
+        Assert.Equal("Other sent you:\nItem 1", manager.Notifications.Visible[1].Text);
+        Assert.Contains("[FA8072]Item 1", manager.Notifications.Visible[1].Notification.HudText);
+    }
+
+    [Fact]
+    public void SenderLookupFailureDoesNotInterruptOrRepeatConfirmedDelivery()
+    {
+        var save = SaveProgress.Bind(new List<string>(), Identity, newSave: true); var calls = 0;
+        var manager = new APItemManager(save, (name, stage) => new TestGrant(name, stage), _ =>
+        { calls++; throw new IOException("private lookup detail"); });
+        var item = Item(1, player: 2);
+        Process(manager, [item], Ready, Name, Applied); Process(manager, [item], Ready, Name, UnexpectedGrant);
+        Assert.Single(save.Data.Receipts); Assert.Equal(1, calls);
+        manager.Notifications.Update(0, true);
+        Assert.Equal("Another player sent you:\nItem 1", Assert.Single(manager.Notifications.Visible).Text);
+        Assert.DoesNotContain("private", Assert.Single(manager.Notifications.Visible).Notification.HudText);
+    }
+
+    [Fact]
+    public void FailedFinalStoreCannotPublishOrLookUpNotificationMetadata()
+    {
+        var records = new FailingRecordList(); var save = SaveProgress.Bind(records, Identity, newSave: true); var lookups = 0;
+        var manager = new APItemManager(save, (name, stage) => new TestGrant(name, stage), _ => { lookups++; return "sender"; });
+        Assert.Throws<IOException>(() => Process(manager, [Item(1, player: 2)], Ready, Name, (_, _, _) =>
+        { records.FailWrites = true; return GrantResult.Applied; }));
+        Assert.Equal(0, lookups); Assert.Equal(0, manager.Notifications.PendingCount); Assert.Empty(save.Data.Receipts);
     }
 
     private static APItemManager CreateManager(SaveProgress progress) =>

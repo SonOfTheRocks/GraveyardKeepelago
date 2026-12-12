@@ -9,23 +9,25 @@ internal sealed class ItemNotificationQueue
     internal const int Capacity = 4;
     internal const int PendingLimit = 128;
     internal const float Lifetime = 11f;
-    private readonly Queue<string> _pending = new();
+    private readonly Queue<ItemNotification> _pending = new();
     private readonly List<VisibleReceipt> _visible = new();
     private float _untilNext;
     internal int PendingCount => _pending.Count;
     internal IReadOnlyList<VisibleReceipt> Visible => _visible;
 
-    internal sealed class VisibleReceipt(string name)
+    internal sealed class VisibleReceipt(ItemNotification notification)
     {
-        internal string Text { get; } = "You received:\n" + name;
+        internal ItemNotification Notification { get; } = notification;
+        internal string Text => Notification.Text;
         internal float Age { get; set; }
         internal float Opacity => Math.Min(Math.Min(1f, Age / 0.2f), Math.Max(0f, (Lifetime - Age) / 0.8f));
     }
 
-    internal void Enqueue(string name)
+    internal void Enqueue(string name) => Enqueue(new ItemNotification(name));
+    internal void Enqueue(ItemNotification notification)
     {
         if (_pending.Count == PendingLimit) _pending.Dequeue();
-        _pending.Enqueue(name);
+        _pending.Enqueue(notification);
     }
 
     internal void Update(float elapsed, bool canShow)
