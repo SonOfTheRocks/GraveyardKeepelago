@@ -259,6 +259,21 @@ Tests cover reference geometry, pivots, invalid dimensions, grant eligibility,
 disabled definitions, fallback metadata and replacement feeds. Actual native
 rendering and widget reuse/cleanup are not exercised by these unit tests.
 
+## Connection-loss HUD notice
+
+`ConnectionLossMonitor` reuses PR #2's connected-to-disconnected edge detection.
+`ConnectionLossNotifications` owns a separate HUD queue, scoped to the current
+manually entered, bound AP save. It emits one notice per outage after a connected
+observation. Reconnection clears pending and visible notices; changing or leaving
+the bound save resets the monitor and queue. Connection notices take priority over
+item receipts and can render offline through the existing HUD and visibility
+guards. No reconnect is initiated by the notice. Item delivery, receipt cleanup
+and HUD error recovery retain their existing behavior.
+
+Tests cover duplicate frames, repeated outages, reconnection, pending/visible
+cleanup, save changes and hidden-message timing. Native HUD display and actual
+network interruption are not exercised in-game.
+
 ## Reward category badges
 
 Tree, recipe-book and quest reward rows use the native `quality_icon` field.
