@@ -37,8 +37,8 @@ internal sealed class ItemNotificationHud : IDisposable
                 label.alignment = NGUIText.Alignment.Right;
                 label.overflowMethod = UILabel.Overflow.ResizeHeight;
                 label.maxLineCount = 0;
-                // Item names are literal text, never NGUI markup.
-                label.supportEncoding = false;
+                // Only locally generated scopes; all network text is escaped first.
+                label.supportEncoding = true;
                 label.color = Color.white;
                 label.applyGradient = false;
                 label.effectStyle = UILabel.Effect.Outline;
@@ -69,7 +69,7 @@ internal sealed class ItemNotificationHud : IDisposable
             if (index < 0) continue;
             var receipt = visible[index];
             label.width = width;
-            label.text = receipt.Text;
+            label.text = receipt.Notification.HudText;
             label.transform.localPosition = new Vector3(0, y, 0);
             label.alpha = receipt.Opacity;
             y += Mathf.Max(label.fontSize * 2, label.printedSize.y) + label.fontSize * 0.65f;

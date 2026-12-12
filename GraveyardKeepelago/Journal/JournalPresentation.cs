@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Archipelago.MultiClient.Net.Enums;
+using GraveyardKeepelago.GameModifications.UI;
 
 namespace GraveyardKeepelago.Journal;
 
@@ -38,9 +39,8 @@ internal static class JournalPresentation
         }
         return ValidParts(new JournalEntry { Text = text, Parts = result }) ? result : null;
     }
-    private static string Escape(string text) => (text ?? string.Empty).Replace("[", "［").Replace("]", "］");
-    internal static string ItemColor(ItemFlags flags) => (flags & ItemFlags.Advancement) != 0 ? "AF99EF" :
-        (flags & ItemFlags.NeverExclude) != 0 ? "6D8BE8" : (flags & ItemFlags.Trap) != 0 ? "FA8072" : "00EEEE";
+    internal static string Escape(string text) => (text ?? string.Empty).Replace("[", "［").Replace("]", "］");
+    internal static string ItemColor(ItemFlags flags) => ApItemPresentation.Color(flags);
     internal static string Format(JournalEntry entry)
     {
         if (entry.Parts == null || !ValidParts(entry)) return Escape(entry.Text);

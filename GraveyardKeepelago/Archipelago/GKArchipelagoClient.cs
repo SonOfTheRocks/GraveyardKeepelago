@@ -253,7 +253,7 @@ namespace GraveyardKeepelago.Archipelago
                 _technologyChecks = new TechnologyGameChecks(triggers, catalog, enabledItems,
                     GameBalance.me.techs_data.Select(tech => tech.flowscript).Where(script => !string.IsNullOrEmpty(script)));
                 var grantFactory = new ItemGrantFactory(enabledItems, Logger);
-                _receivedItems = new ReceivedItemManager(saveChecks.Progress, grantFactory.Create);
+                _receivedItems = new ReceivedItemManager(saveChecks.Progress, grantFactory.Create, id => session.Players.GetPlayerAlias(id));
                 _grantContext = new GrantContext(save, Logger);
                 PendingTraps = new PendingTrapRunner(saveChecks.Progress, saveChecks.Progress.Store,
                     NativeMonsterTrap.Prepare, Logger.LogError, UnityEngine.Time.unscaledTime);
