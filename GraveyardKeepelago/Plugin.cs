@@ -125,6 +125,7 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(RewardPreviewIconAspectPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyBuffIconPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyNpcIconPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TrapQualityBadgePatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(FinishedCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(UnlockCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(CollectWorldItemCheckPatch)).Patch();
@@ -236,6 +237,7 @@ namespace GraveyardKeepelago
                 {
                     TechnologyBuffIconPatch.RestoreAll();
                     TechnologyNpcIconPatch.RestoreAll();
+                    TrapQualityBadgePatch.RestoreAll();
                 }
                 _treePreviewFeed = feed;
                 if (feed?.Update(Time.unscaledTime) == true) refresh = true;
@@ -515,6 +517,7 @@ namespace GraveyardKeepelago
         {
             TechnologyBuffIconPatch.RestoreAll();
             TechnologyNpcIconPatch.RestoreAll();
+            TrapQualityBadgePatch.RestoreAll();
             _journalWindow?.Close();
             _treePreviewFeed = null;
             RewardDialog.Clear();

@@ -9,11 +9,14 @@ internal static class RewardPreviewIcons
 {
     private sealed class Preview(TechnologyRewardPreviews feed, bool nativeBuff, bool nativeRelation)
     {
+        internal bool IsCurrent(TechnologyRewardPreviews current) => feed != null && ReferenceEquals(feed, current);
         internal bool IsCurrentBuff(TechnologyRewardPreviews current) => nativeBuff && feed != null && ReferenceEquals(feed, current);
         internal bool IsCurrentRelation(TechnologyRewardPreviews current) => nativeRelation && feed != null && ReferenceEquals(feed, current);
     }
     private static readonly ConditionalWeakTable<TechUnlock.TechUnlockData, Preview> Previews = new();
     internal static bool IsPreview(TechUnlock.TechUnlockData data) => data != null && Previews.TryGetValue(data, out _);
+    internal static bool IsCurrentPreview(TechUnlock.TechUnlockData data, TechnologyRewardPreviews current) =>
+        data != null && Previews.TryGetValue(data, out var preview) && preview.IsCurrent(current);
     internal static bool IsCurrentPermanentBuff(TechUnlock.TechUnlockData data, TechnologyRewardPreviews current) =>
         data != null && Previews.TryGetValue(data, out var preview) && preview.IsCurrentBuff(current);
     internal static bool IsCurrentRelation(TechUnlock.TechUnlockData data, TechnologyRewardPreviews current) =>
@@ -28,6 +31,7 @@ internal static class RewardPreviewIcons
         {
             name = name, description = description,
             sprite = native ?? APSpriteLoader.GetSprite("archipelago_32x32"),
+            quality_icon = RewardPreviewPresentation.CategoryIcon(placement?.Flags, Sprite),
         };
         Mark(data, feed, native != null && policy.IsLocalPermanentBuff(placement), native != null && policy.IsLocalRelation(placement));
         return data;
