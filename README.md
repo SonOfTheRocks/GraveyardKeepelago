@@ -37,8 +37,9 @@ use a neutral heading.
 Existing messages move smoothly to their new positions as the visible stack changes.
 
 The technology tree shows AP reward items and their recipients in native tooltips.
-Previews read placements without creating hints or checking locations. They require
-the matching connected AP save. Recipe-book and quest technology reward dialogs
+Previews show AP item colors from the placement flags; unknown classifications
+remain uncolored. They read placements without creating hints or checking locations
+and require the matching connected AP save. Recipe-book and quest technology reward dialogs
 show the same placements in their native reward rows. Their OK actions and book
 consumption retain the existing behavior.
 Known Graveyard Keeper rewards use native game icons; other games and unavailable

@@ -18,6 +18,7 @@ internal static class ServerRewardPreviewSource
             Item = pair.Value.ItemName,
             Recipient = string.IsNullOrWhiteSpace(pair.Value.Player.Alias) ? pair.Value.Player.Name : pair.Value.Player.Alias,
             Game = pair.Value.ItemGame,
+            Flags = pair.Value.Flags,
         });
     }
 }

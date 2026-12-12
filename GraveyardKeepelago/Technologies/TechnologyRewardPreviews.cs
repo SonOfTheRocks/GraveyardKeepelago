@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Archipelago.MultiClient.Net.Enums;
+using GraveyardKeepelago.GameModifications.UI;
 
 namespace GraveyardKeepelago.Technologies;
 
@@ -10,6 +12,7 @@ internal sealed class RewardPlacement
     internal string Item { get; set; }
     internal string Recipient { get; set; }
     internal string Game { get; set; }
+    internal ItemFlags? Flags { get; set; }
 }
 
 // One instance per validated session and save binding. No game state or check-writing API.
@@ -88,7 +91,8 @@ internal sealed class TechnologyRewardPreviews
         }
     }
 
-    internal static string Name(RewardPlacement placement) => placement == null ? "Archipelago …" : Escape(placement.Item);
+    internal static string Name(RewardPlacement placement) => placement == null ? "Archipelago …" :
+        ApItemPresentation.Name(Escape(placement.Item), placement.Flags, lightBackground: true);
     internal static string Description(RewardPlacement placement, string location) => placement == null ? Escape(location) :
         $"{Escape(placement.Recipient)} · {Escape(placement.Game)}\n{Escape(location)}";
     private static string Escape(string value) => value?.Replace("[", "［").Replace("]", "］");

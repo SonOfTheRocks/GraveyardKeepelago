@@ -261,6 +261,16 @@ rendering and widget reuse/cleanup are not exercised by these unit tests.
 
 ## Technology tree reward previews
 
+Item names reuse PR #2's light-background AP coloring through ApItemPresentation.
+RewardPlacement carries optional item flags read from the same existing no-hint
+scout result. Advancement takes precedence over useful, trap and filler; unknown
+flags remain plain instead of implying filler. Network names are escaped before
+constant balanced color scopes are added, preserving Latin accents and raw item
+identity. The shared name formatter also serves book/quest reward rows. Recipient,
+game and location text, icons and native dialog actions are unchanged. Tests cover
+all flag combinations, unknown/known filler, markup and flags crossing the strict
+no-hint/no-check adapter. Native color contrast/rendering is not exercised in-game.
+
 The tree uses the shared technology catalog and only the validated slot's active
 locations from enabled DLCs. Quest technologies use their catalogued quest reward;
 recipe-book technologies use their one authored location. Other technologies show
