@@ -7,16 +7,19 @@ namespace GraveyardKeepelago.Technologies;
 
 internal static class RewardPreviewIcons
 {
-    private sealed class Preview(TechnologyRewardPreviews feed, bool nativeBuff)
+    private sealed class Preview(TechnologyRewardPreviews feed, bool nativeBuff, bool nativeRelation)
     {
         internal bool IsCurrentBuff(TechnologyRewardPreviews current) => nativeBuff && feed != null && ReferenceEquals(feed, current);
+        internal bool IsCurrentRelation(TechnologyRewardPreviews current) => nativeRelation && feed != null && ReferenceEquals(feed, current);
     }
     private static readonly ConditionalWeakTable<TechUnlock.TechUnlockData, Preview> Previews = new();
     internal static bool IsPreview(TechUnlock.TechUnlockData data) => data != null && Previews.TryGetValue(data, out _);
     internal static bool IsCurrentPermanentBuff(TechUnlock.TechUnlockData data, TechnologyRewardPreviews current) =>
         data != null && Previews.TryGetValue(data, out var preview) && preview.IsCurrentBuff(current);
-    internal static void Mark(TechUnlock.TechUnlockData data, TechnologyRewardPreviews feed, bool nativeBuff) =>
-        Previews.Add(data, new Preview(feed, nativeBuff));
+    internal static bool IsCurrentRelation(TechUnlock.TechUnlockData data, TechnologyRewardPreviews current) =>
+        data != null && Previews.TryGetValue(data, out var preview) && preview.IsCurrentRelation(current);
+    internal static void Mark(TechUnlock.TechUnlockData data, TechnologyRewardPreviews feed, bool nativeBuff, bool nativeRelation = false) =>
+        Previews.Add(data, new Preview(feed, nativeBuff, nativeRelation));
     internal static TechUnlock.TechUnlockData Data(string name, string description, RewardPlacement placement, TechnologyRewardPreviews feed)
     {
         var policy = feed?.Icons;
@@ -26,7 +29,7 @@ internal static class RewardPreviewIcons
             name = name, description = description,
             sprite = native ?? APSpriteLoader.GetSprite("archipelago_32x32"),
         };
-        Mark(data, feed, native != null && policy.IsLocalPermanentBuff(placement));
+        Mark(data, feed, native != null && policy.IsLocalPermanentBuff(placement), native != null && policy.IsLocalRelation(placement));
         return data;
     }
 

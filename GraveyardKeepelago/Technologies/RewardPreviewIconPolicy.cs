@@ -12,6 +12,8 @@ internal sealed class RewardPreviewIconPolicy
     internal RecipeIconFallbacks Recipes { get; }
     internal bool IsLocalPermanentBuff(RewardPlacement placement) => placement?.Game == _game && placement.Item != null &&
         _grants.TryGetValue(placement.Item, out var grant) && grant.Type == "permanent_buff";
+    internal bool IsLocalRelation(RewardPlacement placement) => placement?.Game == _game && placement.Item != null &&
+        _grants.TryGetValue(placement.Item, out var grant) && grant.Type == "relation";
     internal RewardPreviewIconPolicy(ClientContract contract, string game, Func<string, bool> enabledDLC)
     {
         _game = game;

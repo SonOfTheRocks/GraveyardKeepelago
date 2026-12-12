@@ -124,6 +124,7 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyRewardItemListPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(RewardPreviewIconAspectPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyBuffIconPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyNpcIconPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(FinishedCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(UnlockCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(CollectWorldItemCheckPatch)).Patch();
@@ -231,7 +232,11 @@ namespace GraveyardKeepelago
             {
                 var feed = GetTechnologyPreviews(MainGame.me?.save);
                 var refresh = !ReferenceEquals(_treePreviewFeed, feed) || showDialog && RewardDialog.NeedsRefresh(feed);
-                if (!ReferenceEquals(_treePreviewFeed, feed)) TechnologyBuffIconPatch.RestoreAll();
+                if (!ReferenceEquals(_treePreviewFeed, feed))
+                {
+                    TechnologyBuffIconPatch.RestoreAll();
+                    TechnologyNpcIconPatch.RestoreAll();
+                }
                 _treePreviewFeed = feed;
                 if (feed?.Update(Time.unscaledTime) == true) refresh = true;
                 if (!refresh) return;
@@ -509,6 +514,7 @@ namespace GraveyardKeepelago
         internal void ClearSaveChecks()
         {
             TechnologyBuffIconPatch.RestoreAll();
+            TechnologyNpcIconPatch.RestoreAll();
             _journalWindow?.Close();
             _treePreviewFeed = null;
             RewardDialog.Clear();
