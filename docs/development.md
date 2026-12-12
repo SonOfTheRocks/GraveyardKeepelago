@@ -214,6 +214,28 @@ through native onSubmit, key interception and controller handling; Return and
 KeypadEnter share that guard. Modified completion shortcuts keep native behavior.
 Native caret, focus, popup appearance and Harmony wiring remain untested.
 
+## NPC relation preview position
+
+NpcResearchIconPlacement and TechnologyNpcIconPatch reuse the implementation from
+PR #2. Character artwork moves down by Round(iconHeight / 5) / 2 in native widget
+coordinates. The patch snapshots the icon's original local position and direct
+children's local positions. Moving the icon restores children's world positions
+so their frames/widgets stay in place. Each redraw restores the snapshot first;
+feed changes, save cleanup and plugin teardown restore and release it.
+
+The current data-based Draw overload uses RewardPreviewIcons metadata from the
+exact active TechnologyRewardPreviews feed. Only enabled local relation grants
+with a resolved native char_ sprite beneath TechTreeGUIItem qualify. AP fallback
+icons, unknown/foreign/disabled rewards, vanilla rows and book/quest reward dialogs
+retain their native positions. NPC and permanent-buff markers are separate; both
+patches restore their snapshots before a reused row is drawn. No placement
+requests, checks, gameplay changes or asset generation are added.
+
+Tests carry over the reference position/invalid-size/nonaccumulation cases and
+cover current grant eligibility, exact native IDs, separate buff/NPC metadata,
+fallbacks and replacement feeds. Actual Unity child/frame positioning, widget
+reuse/cleanup and native appearance are not exercised by these unit tests.
+
 ## Permanent buff preview size
 
 BuffResearchIconGeometry and TechnologyBuffIconPatch reuse the implementation from
