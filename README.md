@@ -48,8 +48,8 @@ Permanent buff previews in the technology tree keep their native pixel size,
 capped by the existing icon field.
 NPC relation previews in the technology tree lower the character artwork slightly
 while keeping its frame and child widgets in place.
-Reward rows show native category badges: three stars for progression, two for
-useful, one for filler and a skull for traps. Unknown categories have no badge.
+Reward rows show native category badges: a gold star for progression, silver for
+useful, copper for filler and a skull for traps. Unknown categories have no badge.
 The skull fits the native star field without enlarging its artwork.
 
 Open the **Journal** tab next to **Map** in the player menu to read received chat,
