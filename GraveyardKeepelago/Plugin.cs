@@ -211,7 +211,7 @@ namespace GraveyardKeepelago
                     _itemNotificationHud = new ItemNotificationHud();
                 }
                 manager.Notifications.Update(Time.unscaledDeltaTime, true);
-                _itemNotificationHud.Draw(manager.Notifications.Visible);
+                _itemNotificationHud.Draw(manager.Notifications.Visible, Time.unscaledDeltaTime);
             }
             catch (Exception)
             {

@@ -346,6 +346,20 @@ and are not exercised by these tests.
 
 ## Received-item HUD
 
+Existing HUD messages follow their own receipt identity across pooled labels as
+the stack changes. Position tracking and the exponential factor
+1 - exp(-12 * max(0, elapsed)) come from PR #2's ItemNotificationHud.Draw, extracted
+into ItemNotificationMotion for Unity-free testing. New receipts start at their
+target position; existing receipts interpolate from their last displayed position.
+Identity snapshots are updated only after all positions have been computed.
+An empty feed releases the snapshots; replacement receipts cannot inherit another
+receipt's position. Native labels are measured before positioning, so changed text
+wrapping adjusts targets without changing notification lifetime or queue pacing.
+Movement uses the current unscaled frame delta only while the HUD is drawn;
+hidden frames do not accumulate. Tests cover equal-text identities, row movement,
+removal, reflow, empty/replacement feeds and frame-rate-independent interpolation.
+Actual Unity animation and perceived readability are not exercised in-game.
+
 The notification HUD uses the color/name formatting and source-text cases from
 PR #2. The heading is You found for the local sender, The server sent you for
 nonpositive sender IDs, or the sending player's alias. A missing/failed alias
