@@ -259,6 +259,23 @@ Tests cover reference geometry, pivots, invalid dimensions, grant eligibility,
 disabled definitions, fallback metadata and replacement feeds. Actual native
 rendering and widget reuse/cleanup are not exercised by these unit tests.
 
+## Reward category badges
+
+Tree, recipe-book and quest reward rows use the native `quality_icon` field.
+`RewardPreviewPresentation.CategorySpriteName` reuses PR #2's priority and native
+IDs: advancement (`item_star_3`), useful (`item_star_2`), trap (`i_skull`), then
+known filler (`item_star_1`). Unknown flags and unavailable assets leave it empty.
+This uses the existing placement flags, including foreign-game rewards, without
+additional scouts, hints or checks.
+
+`TrapQualityBadgePatch` reuses PR #2's rendered-bounds fit to the native star,
+restricted to preview data belonging to the current validated feed. It restores
+the original widget geometry before redraw and on feed/save cleanup across tree
+and dialog rows. Temporary sprite substitution is restored even if native lookup
+or sizing fails. No textures are generated. Tests cover category priority, missing
+assets, feed identity and packed-sprite geometry; native rendering and row reuse
+are not exercised in-game.
+
 ## Technology tree reward previews
 
 Item names reuse PR #2's light-background AP coloring through ApItemPresentation.
