@@ -34,6 +34,7 @@ does not repeat items already confirmed in the save.
 HUD item names use AP classification colors. The heading distinguishes items you
 found, items sent by another player, and server deliveries. Missing sender names
 use a neutral heading.
+Existing messages move smoothly to their new positions as the visible stack changes.
 
 The technology tree shows AP reward items and their recipients in native tooltips.
 Previews read placements without creating hints or checking locations. They require

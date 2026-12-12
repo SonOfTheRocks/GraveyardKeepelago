@@ -11,6 +11,8 @@ internal sealed class ItemNotificationHud : IDisposable
     private readonly GameObject _root;
     private readonly Vector3 _nativeScale;
     private readonly UILabel[] _labels = new UILabel[ItemNotificationQueue.Capacity];
+    private readonly ItemNotificationMotion _motion = new();
+    private readonly float[] _targets = new float[ItemNotificationQueue.Capacity];
     internal bool IsCurrent => _root != null && _root.transform.parent == GUIElements.me?.hud?.transform;
 
     internal ItemNotificationHud()
@@ -51,7 +53,7 @@ internal sealed class ItemNotificationHud : IDisposable
 
     internal void Hide() { if (_root != null) _root.SetActive(false); }
 
-    internal void Draw(IReadOnlyList<ItemNotificationQueue.VisibleReceipt> visible)
+    internal void Draw(IReadOnlyList<ItemNotificationQueue.VisibleReceipt> visible, float elapsed)
     {
         var camera = GUIElements.me.GetComponentInChildren<Camera>();
         _root.transform.localScale = _nativeScale;
@@ -70,10 +72,13 @@ internal sealed class ItemNotificationHud : IDisposable
             var receipt = visible[index];
             label.width = width;
             label.text = receipt.Notification.HudText;
-            label.transform.localPosition = new Vector3(0, y, 0);
+            _targets[i] = y;
             label.alpha = receipt.Opacity;
             y += Mathf.Max(label.fontSize * 2, label.printedSize.y) + label.fontSize * 0.65f;
         }
+        _motion.Update(visible, _targets, elapsed);
+        for (var i = 0; i < visible.Count; i++)
+            _labels[i].transform.localPosition = new Vector3(0, _motion.Position(i), 0);
         if (visible.Count == 0) return;
         var bottom = 1f;
         var top = 0f;
