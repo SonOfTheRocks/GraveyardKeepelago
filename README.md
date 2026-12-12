@@ -51,6 +51,8 @@ while keeping its frame and child widgets in place.
 Reward rows show native category badges: a gold star for progression, silver for
 useful, copper for filler and a skull for traps. Unknown categories have no badge.
 The skull fits the native star field without enlarging its artwork.
+If the connection drops during an AP save, a HUD message points to **Connection**
+in the pause menu. Reconnecting clears the notice.
 
 Open the **Journal** tab next to **Map** in the player menu to read received chat,
 item and system messages. Messages run oldest to newest, grouped under local-date
