@@ -5,6 +5,7 @@ using Archipelago.MultiClient.Net;
 using Archipelago.MultiClient.Net.Models;
 using Archipelago.MultiClient.Net.Packets;
 using GraveyardKeepelago.Journal;
+using GraveyardKeepelago.Utilities;
 
 namespace GraveyardKeepelago.Archipelago;
 
@@ -14,6 +15,7 @@ internal sealed class ItemPacketReceiver : IDisposable
     private readonly ReceivedItemHistory _history = new();
     private volatile bool _sessionValidated;
     private volatile bool _disposed;
+    private readonly DiagnosticLog _diagnostics;
 
     public IArchipelagoSession Session { get; }
     public SlotData Slot { get; }
@@ -33,10 +35,11 @@ internal sealed class ItemPacketReceiver : IDisposable
         return IsSessionValidated;
     }
 
-    public ItemPacketReceiver(IArchipelagoSession session, SlotData slot, Func<string, string> redact = null)
+    public ItemPacketReceiver(IArchipelagoSession session, SlotData slot, Func<string, string> redact = null, Action<string> logInfo = null)
     {
         Session = session;
         Slot = slot;
+        _diagnostics = new DiagnosticLog(logInfo);
         Journal = new JournalInbox(session.MessageLog, redact ?? (text => text));
         Session.Socket.PacketReceived += Receive;
     }
@@ -69,7 +72,12 @@ internal sealed class ItemPacketReceiver : IDisposable
     private void Receive(ArchipelagoPacketBase packet)
     {
         if (packet is ReceivedItemsPacket items)
+        {
             _history.Receive(items.Index, items.Items);
+            _diagnostics.Write("items-packet", new { seed = Session.RoomState?.Seed,
+                team = Session.ConnectionInfo?.Team, slot = Session.ConnectionInfo?.Slot,
+                index = items.Index, items = items.Items, contiguousCount = History?.Count });
+        }
         else if (packet is DataPackagePacket)
             _history.RefreshItemNames();
     }

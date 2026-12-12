@@ -6,6 +6,7 @@ using Archipelago.MultiClient.Net.Models;
 using GraveyardKeepelago.Items.Grants;
 using GraveyardKeepelago.Items.Notifications;
 using GraveyardKeepelago.Progression;
+using GraveyardKeepelago.Utilities;
 
 namespace GraveyardKeepelago.Items.Receiving;
 
@@ -22,6 +23,7 @@ internal sealed class APItemManager
     private float _retryAt;
     private string _lastError;
     private readonly Func<int, string> _senderName;
+    private readonly DiagnosticLog _diagnostics;
 
     internal enum ProcessingResult
     {
@@ -33,11 +35,13 @@ internal sealed class APItemManager
     public bool HasPendingGrant => _pendingReceipt != null;
     internal ItemNotificationQueue Notifications { get; } = new();
 
-    public APItemManager(SaveProgress progress, Func<string, int, IItemGrant> createGrant, Func<int, string> senderName = null)
+    public APItemManager(SaveProgress progress, Func<string, int, IItemGrant> createGrant, Func<int, string> senderName = null,
+        Action<string> logInfo = null)
     {
         _progress = progress;
         _createGrant = createGrant;
         _senderName = senderName;
+        _diagnostics = new DiagnosticLog(logInfo);
         _counts = progress.Data.Receipts.GroupBy(receipt => receipt.Name, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
     }
@@ -65,6 +69,7 @@ internal sealed class APItemManager
         }
         catch (Exception ex)
         {
+            _diagnostics.State("delivery", "item-paused", new { index = _progress.Data.Receipts.Count, reason = ex.Message });
             _processedHistory = history;
             if (_lastError != ex.Message)
                 logError($"Archipelago item processing paused: {ex}");
@@ -76,7 +81,10 @@ internal sealed class APItemManager
         Func<IItemGrant, Action<string>, GrantResult> apply)
     {
         if (_draining || !canDeliver())
+        {
+            _diagnostics.State("delivery", "item-waiting", new { index = _progress.Data.Receipts.Count, reason = "game-or-session-not-ready" });
             return ProcessingResult.Waiting;
+        }
 
         _draining = true;
         try
@@ -122,7 +130,10 @@ internal sealed class APItemManager
 
             var name = _pendingReceipt?.Name ?? getName(item.Item);
             if (string.IsNullOrWhiteSpace(name))
+            {
+                _diagnostics.State("delivery", "item-waiting", new { index, itemID = item.Item, reason = "name-unavailable" });
                 return ProcessingResult.Finished;
+            }
 
             _counts.TryGetValue(name, out var previousReceipts);
             var receipt = _pendingReceipt ?? new ItemReceipt
@@ -132,7 +143,10 @@ internal sealed class APItemManager
 
             var grant = HasPendingGrant ? _activeGrant : _createGrant(name, previousReceipts);
             if (grant == null)
+            {
+                _diagnostics.State("delivery", "item-waiting", new { index, itemID = item.Item, name, reason = "grant-unavailable" });
                 return ProcessingResult.Finished;
+            }
 
             // Native code can throw after changing game state, or save while an async grant is pending.
             // Leave an interruption marker in such a save and require an intact earlier snapshot to retry.
@@ -155,6 +169,9 @@ internal sealed class APItemManager
             var result = GrantResult.Retry;
             ItemProcessor.ApplyItem(() => result = apply(grant, id =>
                 trapID = id ?? throw new InvalidDataException($"Missing trap ID at AP item index {index}.")));
+            _diagnostics.State("delivery", "item-result", new { index, itemID = item.Item, locationID = item.Location,
+                senderSlot = item.Player, name, occurrence = previousReceipts + 1,
+                grant = grant.GetType().Name, result = result.ToString() });
             if (!ReferenceEquals(_activeGrant, grant))
                 return ProcessingResult.Finished;
 
@@ -200,6 +217,7 @@ internal sealed class APItemManager
                 throw;
             }
             _counts[name] = previousReceipts + 1;
+            _diagnostics.Write("item-stored", new { index, itemID = item.Item, name, trapID });
             string sender = null;
             if (item.Player > 0 && item.Player != _progress.Identity.Slot)
             {

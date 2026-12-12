@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GraveyardKeepelago.Progression;
+using GraveyardKeepelago.Utilities;
 
 namespace GraveyardKeepelago.Locations;
 
@@ -11,18 +12,20 @@ internal sealed class SaveBoundLocationChecks : ILocationChecker
 
     private readonly IReadOnlyDictionary<string, long> _activeLocations;
     private Action<long[]> _send;
+    private readonly DiagnosticLog _diagnostics;
 
     internal SaveProgress Progress { get; }
 
-    private SaveBoundLocationChecks(SaveProgress progress, IReadOnlyDictionary<string, long> activeLocations)
+    private SaveBoundLocationChecks(SaveProgress progress, IReadOnlyDictionary<string, long> activeLocations, Action<string> logInfo)
     {
         Progress = progress;
         _activeLocations = activeLocations;
+        _diagnostics = new DiagnosticLog(logInfo);
     }
 
     public static SaveBoundLocationChecks Bind(IList<string> records, (string Seed, int Team, int Slot) identity,
-        IReadOnlyDictionary<string, long> activeLocations, bool newSave)
-        => new(SaveProgress.Bind(records, identity, newSave), activeLocations);
+        IReadOnlyDictionary<string, long> activeLocations, bool newSave, Action<string> logInfo = null)
+        => new(SaveProgress.Bind(records, identity, newSave), activeLocations, logInfo);
 
     public bool Connect((string Seed, int Team, int Slot) identity, Action<long[]> send)
     {
@@ -52,11 +55,13 @@ internal sealed class SaveBoundLocationChecks : ILocationChecker
         {
             Progress.Store();
         }
-        catch
+        catch (Exception ex)
         {
             checks.ExceptWith(added);
+            _diagnostics.Write("checks-store-failed", new { locations = added, reason = ex.Message });
             throw;
         }
+        _diagnostics.Write("checks-stored", new { locations = added.Select(name => new { name, id = _activeLocations[name] }).ToArray() });
         Send(added);
     }
 

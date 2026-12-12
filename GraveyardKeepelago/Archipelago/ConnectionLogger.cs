@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using KaitoKid.Utilities.Interfaces;
 using Logger = KaitoKid.ArchipelagoUtilities.Net.Client.Logger;
 
@@ -17,7 +19,9 @@ internal sealed class ConnectionLogger : Logger
     public void Protect(ConnectionSettings settings)
     {
         // Retain earlier values: callbacks from a previous connection may still arrive.
-        _credentials = _credentials.Concat(new[] { settings.Host, settings.SlotName, settings.Password })
+        _credentials = _credentials.Concat(new[] { settings.Host, settings.SlotName, settings.Password }
+                .Where(value => !string.IsNullOrEmpty(value))
+                .SelectMany(value => new[] { value, JsonConvert.ToString(value).Substring(1, JsonConvert.ToString(value).Length - 2) }))
             .Where(value => !string.IsNullOrEmpty(value)).Distinct()
             .OrderByDescending(value => value.Length).ToArray();
     }
@@ -25,6 +29,28 @@ internal sealed class ConnectionLogger : Logger
     internal string Redact(string message)
     {
         if (message == null) return null;
+        // Redact decoded values, then re-encode. Even a quote/backslash password
+        // must not corrupt JSON delimiters or leak through JSON escaping.
+        if (message.StartsWith("AP diagnostic ", StringComparison.Ordinal))
+        {
+            var start = message.IndexOf('{');
+            if (start >= 0)
+            {
+                try
+                {
+                    var document = JObject.Parse(message.Substring(start));
+                    foreach (var value in document.Descendants().OfType<JValue>().Where(value => value.Type == JTokenType.String))
+                        value.Value = RedactText(value.Value<string>());
+                    return message.Substring(0, start) + document.ToString(Formatting.None);
+                }
+                catch (JsonException) { }
+            }
+        }
+        return RedactText(message);
+    }
+
+    private string RedactText(string message)
+    {
         foreach (var credential in _credentials)
             message = message.Replace(credential, "[redacted]");
         return message;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GraveyardKeepelago.Utilities;
 using GraveyardKeepelago.GameModifications;
 using GraveyardKeepelago.Items.Grants;
 using GraveyardKeepelago.Logic;
@@ -13,11 +14,13 @@ internal sealed class ItemGrantFactory
 {
     private readonly Dictionary<string, ClientContractGrant> _definitions;
     private readonly ILogger _logger;
+    private readonly DiagnosticLog _diagnostics;
 
     public ItemGrantFactory(IEnumerable<ClientContractItem> enabledItems, ILogger logger)
     {
         _definitions = enabledItems.ToDictionary(item => item.Name, item => item.Grant, StringComparer.Ordinal);
         _logger = logger;
+        _diagnostics = new DiagnosticLog(logger.LogInfo);
     }
 
     public IItemGrant Create(string itemName, int previousReceipts)
@@ -31,6 +34,7 @@ internal sealed class ItemGrantFactory
             return null;
         }
 
+        _diagnostics.State("plan", "grant-plan", new { itemName, previousReceipts, definition = grant });
         switch (grant.Type)
         {
             case "trap": return new TrapGrant(grant.TrapID);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using GraveyardKeepelago.Archipelago;
+using GraveyardKeepelago.Utilities;
 
 namespace GraveyardKeepelago.Goals;
 
@@ -22,11 +23,13 @@ internal sealed class GoalManager
             _ => false,
         };
 
-    internal void Update(float now, Func<bool> isReady, Func<bool> isComplete, Func<Task> send, Action<string> log)
+    internal void Update(float now, Func<bool> isReady, Func<bool> isComplete, Func<Task> send, Action<string> log,
+        Action<string> logInfo = null)
     {
         if (_send != null && _send.IsCompleted)
         {
             _reported = _send.Status == TaskStatus.RanToCompletion;
+            if (_reported) new DiagnosticLog(logInfo).Write("goal-send-completed", new { });
             if (!_reported) log($"Goal transmission failed; retrying: {_send.Exception?.GetBaseException().Message ?? "cancelled"}");
             _send = null;
             _nextCheck = now + 5;
@@ -36,6 +39,7 @@ internal sealed class GoalManager
         try
         {
             if (!isComplete() || !isReady()) return;
+            new DiagnosticLog(logInfo).Write("goal-complete", new { });
             _send = send();
         }
         catch (Exception ex)

@@ -94,6 +94,7 @@ namespace GraveyardKeepelago
 
                 _connectionLogger = new ConnectionLogger(new LogHandler(Logger));
                 _logger = _connectionLogger;
+                new DiagnosticLog(_logger.LogInfo).Runtime(Application.version);
 
                 _harmony = new Harmony(PluginInfo.PLUGIN_NAME);
                 //_harmony.PatchAll();
