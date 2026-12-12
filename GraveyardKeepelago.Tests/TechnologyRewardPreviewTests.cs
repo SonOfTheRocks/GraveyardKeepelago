@@ -139,13 +139,35 @@ public sealed class TechnologyRewardPreviewTests
     }
 
     [Fact]
+    public void UnknownClassificationStaysPlainRatherThanBecomingFiller()
+    {
+        var placement = Placement("Crème [c]");
+        Assert.Equal("Crème ［c］", TechnologyRewardPreviews.Name(placement));
+        Assert.Null(placement.Flags);
+        placement.Flags = 0;
+        Assert.Equal("[c][00EEEE]Crème ［c］[-][/c]", TechnologyRewardPreviews.Name(placement));
+    }
+
+    [Theory]
+    [InlineData(0, "00EEEE")] [InlineData(1, "79439C")] [InlineData(2, "6D8BE8")] [InlineData(4, "FA8072")]
+    [InlineData(3, "79439C")] [InlineData(5, "79439C")] [InlineData(6, "6D8BE8")] [InlineData(7, "79439C")]
+    public void PreviewNamesUseReferenceLightBackgroundPaletteAndEscapeNetworkMarkup(int flags, string color)
+    {
+        var placement = Placement("Crème [url=x][00]item[/url]");
+        placement.Flags = (ItemFlags)flags;
+        Assert.Equal("[c][" + color + "]Crème ［url=x］［00］item［/url］[-][/c]", TechnologyRewardPreviews.Name(placement));
+        Assert.Equal("Crème [url=x][00]item[/url]", placement.Item);
+        Assert.Equal("René · Other Game\nLocation", TechnologyRewardPreviews.Description(placement, "Location"));
+    }
+
+    [Fact]
     public async Task ServerReadsPlacementsWithNoHintsAndNoCompletedChecks()
     {
         var helper = new Mock<ILocationCheckHelper>(MockBehavior.Strict);
         var resolver = new Mock<IItemInfoResolver>();
         resolver.Setup(value => value.GetItemName(1, "Foreign")).Returns("Crème");
         var player = new PlayerInfo(0, 2, "Bob", "René", "Foreign", [], []);
-        var item = new ScoutedItemInfo(new NetworkItem { Item = 1, Location = 20, Player = 2 }, "Foreign", "Graveyard Keeper",
+        var item = new ScoutedItemInfo(new NetworkItem { Item = 1, Location = 20, Player = 2, Flags = ItemFlags.Advancement | ItemFlags.Trap }, "Foreign", "Graveyard Keeper",
             resolver.Object, Mock.Of<IPlayerHelper>(), player);
         helper.Setup(value => value.ScoutLocationsAsync(HintCreationPolicy.None, It.Is<long[]>(ids => ids.SequenceEqual(new long[] { 20 }))))
             .ReturnsAsync(new Dictionary<long, ScoutedItemInfo> { [20] = item });
@@ -153,6 +175,8 @@ public sealed class TechnologyRewardPreviewTests
         Assert.Equal("Crème", result[20].Item);
         Assert.Equal("René", result[20].Recipient);
         Assert.Equal("Foreign", result[20].Game);
+        Assert.Equal(ItemFlags.Advancement | ItemFlags.Trap, result[20].Flags);
+        Assert.Equal("[c][79439C]Crème[-][/c]", TechnologyRewardPreviews.Name(result[20]));
         helper.VerifyAll();
         helper.VerifyNoOtherCalls();
     }
