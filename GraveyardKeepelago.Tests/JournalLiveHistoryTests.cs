@@ -11,6 +11,23 @@ public sealed class JournalLiveHistoryTests : IDisposable
     public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
 
     [Fact]
+    public void TwoThousandEntryRetentionKeepsReadingAnchorUntilThatEntryExpires()
+    {
+        var history = History(); history.Bind("seed", 0, 1);
+        history.Append(Enumerable.Range(0, 2000).Select(index => Entry(index.ToString())));
+        var view = new JournalScrollView();
+        void Refresh() => view.Refresh(history.Entries, 30, _ => 10, 5);
+        Refresh(); view.SetNormalized(0); view.Move(15);
+        var anchor = history.Entries[1];
+        history.Append([Entry("2000")]); Refresh();
+        Assert.Equal(2000, history.Entries.Count);
+        Assert.Same(anchor, history.Entries[0]); Assert.Equal(5, view.Offset); Assert.False(view.AnchorExpired);
+        view.Move(1); history.Append([Entry("2001")]); Refresh();
+        Assert.True(view.AnchorExpired); Assert.Equal(0, view.Offset);
+        Assert.Equal("2", history.Entries[0].Text);
+    }
+
+    [Fact]
     public void RevisionChangesOnlyWhenBoundHistoryChanges()
     {
         var history = History(); var initial = history.Revision;

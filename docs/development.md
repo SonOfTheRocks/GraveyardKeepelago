@@ -78,13 +78,17 @@ pending messages. Existing history remains readable offline for the same bound
 save; leaving the save clears the displayed identity.
 
 The archive uses a hashed identity filename under
-`BepInEx/config/GraveyardKeepelago/Journal`. It retains 200 messages of at most
+`BepInEx/config/GraveyardKeepelago/Journal`. It retains 2,000 messages of at most
 2048 characters each. Credentials pass through the existing connection logger's
 redaction before truncation and persistence. Real sender-location item transfers
 are deduplicated; chat, hints and negative-location/cheat messages can repeat.
 Atomic replacement protects completed files. Corrupt, unsupported or mismatched
 archives are kept unchanged; storage errors leave an in-memory history and emit
 a generic warning. The journal is presentation history, not an item/check ledger.
+The pending inbox also retains at most 2,000 messages. The archive read limit is
+96 MiB, matching PR #2 and accommodating duplicated text/typed parts and JSON
+escaping at full capacity. Existing version-1 archives load without migration;
+the 2,048-character message limit and lack of journal backups are unchanged.
 
 The journal mounts a native GameTabItemGUI after Map for the bound AP save.
 GameGUI's tab dictionaries and physical table share that order, including shoulder
@@ -130,7 +134,7 @@ the draft, completion source or archive. Empty categories show a dedicated messa
 Accepted history batches and identity changes advance an in-memory revision;
 duplicate-only batches do not. Refresh retains the filter, form and composer.
 Reopening starts with All; closing releases the view. Offline reading retains the
-same bound-save behavior. The 200-message limit and archive version remain unchanged.
+same bound-save behavior. The archive retains at most 2,000 messages using format version 1.
 
 The native Other items button applies to All and Items. `JournalPreferences` uses
 PR #2's BepInEx setting `Journal.IncludeOtherPlayersItems` (default false). The

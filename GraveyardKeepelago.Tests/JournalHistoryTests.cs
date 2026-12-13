@@ -82,10 +82,65 @@ public sealed class JournalHistoryTests : IDisposable
     public void ArchiveAndInboxKeepOnlyTheBoundedRecentHistory()
     {
         var history = History(); history.Bind("seed", 0, 1);
-        history.Append(Enumerable.Range(0, JournalInbox.Limit + 3).Select(i => Entry(i.ToString())));
+        history.Append(Enumerable.Range(0, 2003).Select(i => Entry(i.ToString())));
         var reload = History(); reload.Bind("seed", 0, 1);
-        Assert.Equal(JournalInbox.Limit, reload.Entries.Count);
+        Assert.Equal(2000, reload.Entries.Count);
         Assert.Equal("3", reload.Entries[0].Text);
+    }
+
+    [Fact]
+    public void InboxKeepsTheLatestTwoThousandInOrder()
+    {
+        using var inbox = new JournalInbox(null!, text => text);
+        for (var index = 0; index < 2001; index++) inbox.Capture(index.ToString());
+        var entries = inbox.Drain();
+        Assert.Equal(2000, entries.Length);
+        Assert.Equal(Enumerable.Range(1, 2000).Select(index => index.ToString()), entries.Select(entry => entry.Text));
+        Assert.Empty(inbox.Drain());
+    }
+
+    [Fact]
+    public void FullLengthFormattedHistoryReloadsBeyondThePreviousFileSizeBound()
+    {
+        var text = new string('é', 2048);
+        var history = History(); history.Bind("seed", 0, 1);
+        history.Append(Enumerable.Range(0, 2000).Select(_ => new JournalEntry
+        {
+            Text = text, Kind = JournalKind.Item,
+            Parts = [new JournalPart { Text = text, Role = JournalRole.Item, Flags = ItemFlags.Advancement }],
+        }));
+        var path = Path.Combine(_directory, history.Key + ".json");
+        Assert.True(new FileInfo(path).Length > 4 * 1024 * 1024);
+        var reload = History(); reload.Bind("seed", 0, 1);
+        Assert.Equal(2000, reload.Entries.Count);
+        Assert.All(reload.Entries, entry =>
+        {
+            Assert.Equal(text, entry.Text);
+            Assert.Equal(ItemFlags.Advancement, Assert.Single(entry.Parts).Flags);
+        });
+    }
+
+    [Fact]
+    public void ArchiveBoundAccommodatesEscapedTextAndMaximumPartMetadata()
+    {
+        var text = new string('\u0001', 2048);
+        var entry = new JournalEntry { Text = text, TransferKey = new string('x', 128),
+            Parts = Enumerable.Range(0, 256).Select(_ => new JournalPart
+            { Text = new string('\u0001', 8), Role = JournalRole.Item, Flags = ItemFlags.Advancement }).ToList() };
+        Assert.True(JournalPresentation.ValidParts(entry));
+        var entryBytes = System.Text.Encoding.UTF8.GetByteCount(JsonConvert.SerializeObject(entry));
+        Assert.True((entryBytes + 1L) * 2000 + 1024 < JournalHistory.MaxArchiveBytes);
+    }
+
+    [Fact]
+    public void ExistingTwoHundredEntryArchiveLoadsWithoutMigrationOrRewrite()
+    {
+        var history = History(); history.Bind("seed", 0, 1);
+        history.Append(Enumerable.Range(0, 200).Select(index => Entry(index.ToString())));
+        var path = Path.Combine(_directory, history.Key + ".json"); var saved = File.ReadAllText(path);
+        var reload = History(); reload.Bind("seed", 0, 1);
+        Assert.Equal(200, reload.Entries.Count);
+        Assert.Equal(saved, File.ReadAllText(path));
     }
 
     [Fact]

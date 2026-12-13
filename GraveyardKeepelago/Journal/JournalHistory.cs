@@ -10,6 +10,7 @@ namespace GraveyardKeepelago.Journal;
 
 internal sealed class JournalHistory
 {
+    internal const long MaxArchiveBytes = 96 * 1024 * 1024; // PR #2's bound; includes JSON parts and escaping.
     private readonly string _directory;
     private readonly Action<string> _warning;
     private readonly List<JournalEntry> _entries = new();
@@ -33,7 +34,7 @@ internal sealed class JournalHistory
         {
             var path = Path.Combine(_directory, key + ".json");
             if (!File.Exists(path)) return;
-            if (new FileInfo(path).Length > 4 * 1024 * 1024) throw new InvalidDataException();
+            if (new FileInfo(path).Length > MaxArchiveBytes) throw new InvalidDataException();
             var document = JsonConvert.DeserializeObject<Document>(File.ReadAllText(path));
             if (document?.Version != 1 || document.Key != key || document.Entries == null || document.Entries.Count > JournalInbox.Limit ||
                 document.Entries.Any(entry => entry?.Text == null || entry.Text.Length > JournalInbox.TextLimit || entry.TransferKey?.Length > 128 ||
