@@ -16,7 +16,7 @@ internal sealed class QuestFlowChecks
 
     public FlowHandler Wrap(FlowHandler current, FlowHandler vanilla, FlowHandler continuation, string graph,
         int sourceNodeID, int? answerIndex, int targetNodeID, string targetNodeType,
-        Func<bool> suppressTechnologyCraft = null)
+        Func<bool> suppressTechnologyCraft = null, Func<Flow, bool> handleAccess = null)
     {
         // FlowCanvas binds an active output to its input's handler. A wrapped or inactive
         // output no longer has that handler, so graph restarts cannot stack wrappers.
@@ -49,10 +49,14 @@ internal sealed class QuestFlowChecks
             }
 
             var suppression = route.Suppression;
+            // Access branches must carry the same slot token into their continuation.
+            if (route.SlotToken == null)
+                flow.WriteParameter(RouteParameter, new Route(slot.Token, suppression));
+            if (handleAccess?.Invoke(flow) == true) return;
             if (answerIndex is int answer)
                 suppression |= slot.Service.HandleFlowChoice(graph, sourceNodeID, answer);
 
-            if (route.SlotToken == null || suppression != route.Suppression)
+            if (suppression != route.Suppression)
                 flow.WriteParameter(RouteParameter, new Route(slot.Token, suppression));
 
             if (continuation != null &&

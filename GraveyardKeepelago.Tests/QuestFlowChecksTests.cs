@@ -180,6 +180,41 @@ public class QuestFlowChecksTests
         return result;
     }
 
+    [Fact]
+    public void AccessOverrideUsesCurrentSlotAndPropagatesItsTokenWithoutReportingRewards()
+    {
+        var checks = new QuestFlowChecks(); var current = true;
+        var (first, firstChecker) = CreateSlot("First", Trigger("flow_quest_reward", 12));
+        var (second, secondChecker) = CreateSlot("Second", Trigger("flow_quest_reward", 12));
+        checks.StartSlot(first, () => current);
+        var vanillaCalls = 0; var accessCalls = 0; var continuation = Flow.New;
+        FlowHandler vanilla = _ => vanillaCalls++;
+        var output = checks.Wrap(vanilla, vanilla, null, "quest", 1, null, 12, "Flow_DropItem",
+            handleAccess: flow => { accessCalls++; continuation = flow; return true; });
+        output(Flow.New); var oldRoute = continuation;
+        current = false; output(Flow.New);
+        checks.Clear(); output(oldRoute);
+        checks.StartSlot(second); output(oldRoute);
+        output(Flow.New);
+        ItemProcessor.ApplyItem(() => output(Flow.New));
+        Assert.Equal(2, accessCalls); Assert.Equal(4, vanillaCalls);
+        firstChecker.VerifyNoOtherCalls(); secondChecker.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void UnhandledAccessReadKeepsNormalLocationChecks()
+    {
+        var checks = new QuestFlowChecks(); var (service, checker) = CreateSlot("Reward", Trigger("flow_quest_reward", 12));
+        checks.StartSlot(service);
+        var vanillaCalls = 0; var nextCalls = 0;
+        FlowHandler vanilla = _ => vanillaCalls++;
+        var output = checks.Wrap(vanilla, vanilla, _ => nextCalls++, "quest", 1, null, 12, "Flow_DropItem", handleAccess: _ => false);
+        output(Flow.New);
+        Assert.Equal(0, vanillaCalls); Assert.Equal(1, nextCalls);
+        checker.Verify(value => value.AddCheckedLocations(new[] { "Reward" }), Times.Once);
+        checker.VerifyNoOtherCalls();
+    }
+
     private static ClientContractLocationTrigger Trigger(string type, int nodeID, int? answer = null)
         => new() { Type = type, Graph = "quest", RuntimeNodeID = nodeID, AnswerIndex = answer };
 

@@ -135,6 +135,8 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(OwnedCraftLockPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(OwnedWorkAccessPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(OwnedPerkUnlockPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(MorgueAccessPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(TutorialBedAccessPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(CollectWorldItemCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(MoveWorldItemCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(MoveWorldItemToBagCheckPatch)).Patch();

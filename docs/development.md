@@ -646,15 +646,30 @@ same bound save, and disappears for another or cleared save. New confirmed
 receipts update the ownership cache on its next access. Denied unlock attempts and
 recipe/work reconciliation use the protected Info diagnostics.
 
-This slice deliberately excludes tutorial access changes. In particular, locking
-flesh extraction before receipt can leave native tutorial/morgue/bed/door locks
-blocking early progression. This is a preliminary implementation, not a claim of
-a playable early-game state. Existing unconfirmed perk stat effects are not
+Existing unconfirmed perk stat effects are not
 reversed or reapplied; reconciliation handles recipe/work lists, while the perk
 guard prevents subsequent unauthorized native UnlockPerk calls. Tests cover pure
 ownership, receipt reload/interruption, DLC combinations and native flag field
 restoration using uninitialized definition fixtures. They do not execute Unity,
 install Harmony, or validate live tutorial progression.
+
+`MorgueAccessPolicy` and `TutorialAccessPolicy` reuse PR #2's exact flag, graph,
+object and quest IDs. They activate with the same bound-save ownership scope,
+including offline use, and require no fabricated quest completions or saved flag
+changes. Player GetParam reads ignore `in_tutorial`, the two morgue-specific
+teleport flags, and general `lock_tp` only for morgue reason 1. Only the two
+blocked bed/script pairs are redirected to `sleep`; first-sleep story remains
+native. The `Teleport` flow can take the cellar-key pass branch; other reads of
+that key still preserve Gerry's introduction/rewards. Home-exit reason 0 is
+bypassed only after get_out_from_house and before the first donkey conversation.
+
+Door dispatch runs inside the existing current-slot Flow wrapper, after stale
+route rejection and outside received-item application. It carries the slot token
+into its continuation, so delayed old-save flows cannot unlock a new slot's
+doors. A handled access read does not publish checks or suppress quest rewards;
+unhandled nodes continue normal tracking. Policy tests cover vanilla/non-player
+reads, both beds, other locks/reasons and saved-quest home-return cases. Wrapper
+tests cover stale slots, item application and absence of access-generated checks.
 
 Received grants and native technology filtering use the same enabled shared
 item definitions. Native research must not grant controlled recipes, works or
