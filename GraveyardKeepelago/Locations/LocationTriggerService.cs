@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GraveyardKeepelago.Utilities;
 
 namespace GraveyardKeepelago.Locations;
 
@@ -16,17 +17,19 @@ public sealed class LocationTriggerService
 {
     private readonly ILocationChecker _locationChecker;
     private readonly LocationTriggerRegistry _registry;
+    private readonly DiagnosticLog _diagnostics;
 
-    public LocationTriggerService(ILocationChecker locationChecker, LocationTriggerRegistry registry)
+    public LocationTriggerService(ILocationChecker locationChecker, LocationTriggerRegistry registry, Action<string> logInfo = null)
     {
         _locationChecker = locationChecker ?? throw new ArgumentNullException(nameof(locationChecker));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _diagnostics = new DiagnosticLog(logInfo);
     }
 
     public FlowRewardSuppression HandleFlowChoice(string graph, int nodeID, int answerIndex)
     {
         var matches = _registry.GetFlow(graph, nodeID, answerIndex);
-        Check(matches);
+        Check(matches, $"flow-choice:{graph}:{nodeID}:{answerIndex}");
         return GetFlowSuppression(matches);
     }
 
@@ -37,7 +40,7 @@ public sealed class LocationTriggerService
             return false;
 
         var matches = _registry.GetFlow(graph, nodeID);
-        Check(matches);
+        Check(matches, $"flow-node:{graph}:{nodeID}:{nodeType}");
 
         var reward = nodeType switch
         {
@@ -48,21 +51,21 @@ public sealed class LocationTriggerService
         return ((GetFlowSuppression(matches) | inheritedSuppression) & reward) != 0;
     }
 
-    public void HandleCraftCompletion(string craftID) => Check(_registry.GetCraftCompletion(craftID));
+    public void HandleCraftCompletion(string craftID) => Check(_registry.GetCraftCompletion(craftID), "craft-complete:" + craftID);
 
-    public bool HandleCraftUnlock(string craftID) => Check(_registry.GetCraftUnlock(craftID));
+    public bool HandleCraftUnlock(string craftID) => Check(_registry.GetCraftUnlock(craftID), "craft-unlock:" + craftID);
 
     public bool ShouldSuppressCraftReveal(IEnumerable<string> craftIDs)
         => craftIDs != null && craftIDs.Any(craftID => _registry.GetCraftUnlock(craftID).Count > 0);
 
-    public bool HandleTechnology(string technologyID) => Check(_registry.GetTechnology(technologyID));
+    public bool HandleTechnology(string technologyID) => Check(_registry.GetTechnology(technologyID), "technology:" + technologyID);
     internal bool HasTechnologyResearch(string technologyID) => _registry.GetTechnologyResearch(technologyID).Count > 0;
-    public void HandleTechnologyResearch(string technologyID) => Check(_registry.GetTechnologyResearch(technologyID));
+    public void HandleTechnologyResearch(string technologyID) => Check(_registry.GetTechnologyResearch(technologyID), "research:" + technologyID);
 
     public bool HandleTechnologyDialog(string technologyID, bool forcedUnlock, bool revealTech, bool pseudotech)
         => forcedUnlock && !revealTech && !pseudotech && HandleTechnology(technologyID);
 
-    public bool HandleWorldItem(string itemID) => Check(_registry.GetWorldItem(itemID));
+    public bool HandleWorldItem(string itemID) => Check(_registry.GetWorldItem(itemID), "world-item:" + itemID);
     internal bool HasWorldItem(string itemID) => _registry.GetWorldItem(itemID).Count > 0;
 
     private static FlowRewardSuppression GetFlowSuppression(IReadOnlyList<LocationTriggerMatch> matches)
@@ -75,8 +78,9 @@ public sealed class LocationTriggerService
         return suppression;
     }
 
-    private bool Check(IReadOnlyList<LocationTriggerMatch> matches)
+    private bool Check(IReadOnlyList<LocationTriggerMatch> matches, string source)
     {
+        _diagnostics.State(source, "native-trigger", new { source, locations = matches.Select(match => match.LocationName).Distinct().ToArray() });
         if (matches.Count == 0)
             return false;
 

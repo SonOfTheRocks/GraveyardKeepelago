@@ -30,6 +30,44 @@ contain both managed game assemblies used by the project.
 Build and test write to the projects' output directories. Set `PluginsPath`
 explicitly to copy the loose development files to a separate directory.
 
+## Runtime diagnostics
+
+Diagnostics use the existing credential-redacting `ConnectionLogger` at Info
+level and its BepInEx sink. A collected log must include Info messages and cover
+startup, connection/save binding and the reported failure. The mod does not enable
+disk logging or change the user's BepInEx log configuration. Journal JSON is not
+required for diagnosis. No journal backup is maintained.
+
+`AP diagnostic` records carry a stable event name and single-line JSON payload.
+Runtime context includes the actual on-disk DLL SHA-256, module ID, client version,
+Unity-reported application version, shared-data version and a digest over the
+ordered embedded data files. The fingerprint distinguishes builds even when their
+display version is unchanged; it does not claim to identify a Git commit. Session
+binding records include seed/team/numeric slot, APWorld metadata version, runtime
+goal/DLC options and active-location count. Credentials remain redacted, including
+their JSON-escaped forms. Do not dump connection settings or raw slot dictionaries.
+
+Item packets record network indices/IDs and contiguous history count. Delivery
+records distinguish waiting, native result and successfully stored receipt, with
+item identity, sender slot and occurrence number; the grant plan records native
+IDs and progressive definitions. Occurrence is not necessarily a progressive
+stage: the grant type/definition determines that. Native trigger records include
+the exact source ID/flow node/answer and matched locations, including empty
+matches. They are deduplicated per source for the lifetime of that save binding.
+Check storage and send attempts/completion are distinct events; send completion
+means the SDK task completed, not an independently observed server acknowledgement.
+Goals log completion and send completion. Reconnection, validation and save binding
+changes are logged without per-frame repetition.
+
+Diagnostic serialization/sink errors cannot interrupt gameplay. Repeated item
+states and grant plans are deduplicated; native event records do not instrument
+every game action or every APWorld reachability rule. A client log can identify
+the build, slot and observed client behavior, but cannot recreate generation from
+APWorld metadata alone. Seed-generation inputs/outputs may still be needed to
+reproduce an APWorld logic issue. Tests exercise fingerprints, redaction,
+deduplication and the item/check/goal diagnostic boundaries; real game/native
+logging configuration is not exercised by these tests.
+
 ## Journal history reader
 
 Each item receiver owns a separate MessageLog subscription and bounded inbox.

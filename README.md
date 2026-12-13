@@ -54,6 +54,12 @@ The skull fits the native star field without enlarging its artwork.
 If the connection drops during an AP save, a HUD message points to **Connection**
 in the pause menu. Reconnecting clears the notice.
 
+For bug reports, keep the full client log from startup through the problem.
+Info-level `AP diagnostic` entries identify the actual client DLL and embedded
+data and trace the bound slot, item delivery, native check triggers and sends.
+AP messages also go to the log. The journal history is optional reading material;
+it is not a substitute for the client log.
+
 Open the **Journal** tab next to **Map** in the player menu to read received chat,
 item and system messages. Messages run oldest to newest, grouped under local-date
 headings with a separate time column. Filters group only their visible messages.

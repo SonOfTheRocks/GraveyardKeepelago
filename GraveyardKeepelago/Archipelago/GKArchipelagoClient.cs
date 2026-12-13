@@ -61,6 +61,7 @@ namespace GraveyardKeepelago.Archipelago
         internal ItemPacketReceiver ItemPackets => _itemPackets;
         internal ReceivedItemManager ReceivedItems => _receivedItems;
         internal GrantContext ItemGrantContext => _grantContext;
+        private readonly GraveyardKeepelago.Utilities.DiagnosticLog _diagnostics;
 
         public GKArchipelagoClient(ILogger logger, Harmony harmony, Action itemReceivedFunction, string journalDirectory = null) :
             base(logger,
@@ -68,6 +69,7 @@ namespace GraveyardKeepelago.Archipelago
                 itemReceivedFunction)
         {
             _harmony = harmony;
+            _diagnostics = new GraveyardKeepelago.Utilities.DiagnosticLog(Logger.LogInfo);
             _redactJournal = logger is ConnectionLogger protectedLogger ? protectedLogger.Redact : text => text;
             Journal = new JournalHistory(journalDirectory, Logger.LogWarning);
         }
@@ -121,7 +123,7 @@ namespace GraveyardKeepelago.Archipelago
                     return null;
 
                 var previous = _itemPackets;
-                receiver = new ItemPacketReceiver(session, slot, _redactJournal);
+                receiver = new ItemPacketReceiver(session, slot, _redactJournal, Logger.LogInfo);
                 _itemPackets = receiver;
                 previous?.Dispose();
             }
@@ -247,19 +249,22 @@ namespace GraveyardKeepelago.Archipelago
                 var contract = ClientContractLoader.LoadDefault();
                 var catalog = TechnologyCatalog.LoadDefault();
                 var registry = new LocationTriggerRegistry(contract, active.Keys, catalog);
-                var saveChecks = SaveBoundLocationChecks.Bind(save.unlocked_phrases, GetIdentity(session), active, newSave);
-                var triggers = new LocationTriggerService(saveChecks, registry);
+                var saveChecks = SaveBoundLocationChecks.Bind(save.unlocked_phrases, GetIdentity(session), active, newSave, Logger.LogInfo);
+                var triggers = new LocationTriggerService(saveChecks, registry, Logger.LogInfo);
                 var enabledItems = contract.Items.Values.Where(item => connection.Slot.DLCs.IsContentEnabled(item.DLC)).ToArray();
                 _technologyChecks = new TechnologyGameChecks(triggers, catalog, enabledItems,
                     GameBalance.me.techs_data.Select(tech => tech.flowscript).Where(script => !string.IsNullOrEmpty(script)));
                 var grantFactory = new ItemGrantFactory(enabledItems, Logger);
-                _receivedItems = new ReceivedItemManager(saveChecks.Progress, grantFactory.Create, id => session.Players.GetPlayerAlias(id));
+                _receivedItems = new ReceivedItemManager(saveChecks.Progress, grantFactory.Create, id => session.Players.GetPlayerAlias(id), Logger.LogInfo);
                 _grantContext = new GrantContext(save, Logger);
                 PendingTraps = new PendingTrapRunner(saveChecks.Progress, saveChecks.Progress.Store,
                     NativeMonsterTrap.Prepare, Logger.LogError, UnityEngine.Time.unscaledTime);
                 _locationTriggers = triggers;
                 _saveChecks = saveChecks;
                 _checkSave = save;
+                _diagnostics.Write("save-bound", new { newSave, checks = saveChecks.Progress.Data.Checks.Count,
+                    receipts = saveChecks.Progress.Data.Receipts.Count, interrupted = saveChecks.Progress.Data.InterruptedReceipt,
+                    pendingTraps = saveChecks.Progress.Data.PendingTraps.Count });
                 QuestFlowChecks.StartSlot(triggers, () => ReferenceEquals(MainGame.me?.save, save));
                 SyncSaveChecks(session);
             }
@@ -272,6 +277,7 @@ namespace GraveyardKeepelago.Archipelago
 
         internal void ClearSaveChecks()
         {
+            if (_checkSave != null) _diagnostics.Write("save-left", new { });
             _itemPackets?.SentInputs.Clear();
             Journal.Leave();
             QuestFlowChecks.Clear();
@@ -294,6 +300,8 @@ namespace GraveyardKeepelago.Archipelago
 
         internal void UpdateSaveChecks()
         {
+            _diagnostics.State("connection", "connection", new { connected = IsConnected,
+                validated = IsCurrentItemConnection(_itemPackets), boundSave = IsSaveBound(MainGame.me?.save) });
             var reconnectResult = Interlocked.Exchange(ref _reconnectResult, 0);
             if (reconnectResult == ReconnectRejected)
             {
@@ -367,7 +375,7 @@ namespace GraveyardKeepelago.Archipelago
                 }
                 return GoalManager.IsComplete(slot.Goal, slot.GraveyardGoalRating, save.completed_one_time_crafts, rating);
             }, () => session.Socket.SendPacketAsync(new StatusUpdatePacket { Status = ArchipelagoClientState.ClientGoal }),
-                Logger.LogWarning);
+                Logger.LogWarning, Logger.LogInfo);
         }
 
         private bool IsCurrentItemConnection(ItemPacketReceiver receiver)
@@ -416,6 +424,14 @@ namespace GraveyardKeepelago.Archipelago
             }
             else
             {
+                var identity = GetIdentity(session);
+                _diagnostics.Write("session-bound", new { seed = identity.Seed, team = identity.Team, slot = identity.Slot,
+                    sessionKey = JournalHistory.IdentityKey(identity.Seed, identity.Team, identity.Slot),
+                    apworldVersion = SlotData.MultiworldVersion, dataVersion = SlotData.DataVersion,
+                    goal = SlotData.Goal.ToString(), graveyardTarget = SlotData.GraveyardGoalRating,
+                    strangerSins = SlotData.DLCs.IsContentEnabled("STRANGER_SINS"),
+                    gameOfCrone = SlotData.DLCs.IsContentEnabled("GAME_OF_CRONE"),
+                    betterSaveSoul = SlotData.DLCs.IsContentEnabled("BETTER_SAVE_SOUL"), activeLocations = activeIDs.Count });
                 _goalManager = new GoalManager();
                 _goalSlot = SlotData;
             }
@@ -433,10 +449,15 @@ namespace GraveyardKeepelago.Archipelago
 
             try
             {
+                var identity = GetIdentity(session);
+                var sessionKey = JournalHistory.IdentityKey(identity.Seed, identity.Team, identity.Slot);
+                _diagnostics.Write("checks-send-started", new { sessionKey, ids = active });
                 await session.Locations.CompleteLocationChecksAsync(active).ConfigureAwait(false);
+                _diagnostics.Write("checks-send-completed", new { sessionKey, ids = active });
             }
             catch (Exception ex)
             {
+                _diagnostics.Write("checks-send-failed", new { ids = active, reason = ex.Message });
                 Logger.LogWarning($"Archipelago check transmission failed. Saved checks can be resent on reconnect: {ex.Message}");
             }
         }
