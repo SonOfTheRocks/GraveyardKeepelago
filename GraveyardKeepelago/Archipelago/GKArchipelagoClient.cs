@@ -61,6 +61,9 @@ namespace GraveyardKeepelago.Archipelago
         internal ItemPacketReceiver ItemPackets => _itemPackets;
         internal ReceivedItemManager ReceivedItems => _receivedItems;
         internal GrantContext ItemGrantContext => _grantContext;
+        private NativeUnlockOwnership _unlockOwnership;
+        internal UnlockOwnership GetUnlockOwnership(GameSave save)
+            => IsCurrentCheckSave(save) ? _unlockOwnership?.Ownership : null;
         private readonly GraveyardKeepelago.Utilities.DiagnosticLog _diagnostics;
 
         public GKArchipelagoClient(ILogger logger, Harmony harmony, Action itemReceivedFunction, string journalDirectory = null) :
@@ -262,6 +265,7 @@ namespace GraveyardKeepelago.Archipelago
                 _locationTriggers = triggers;
                 _saveChecks = saveChecks;
                 _checkSave = save;
+                _unlockOwnership = new NativeUnlockOwnership(save, new UnlockOwnership(enabledItems, saveChecks.Progress.Data.Receipts, Logger.LogInfo));
                 _diagnostics.Write("save-bound", new { newSave, checks = saveChecks.Progress.Data.Checks.Count,
                     receipts = saveChecks.Progress.Data.Receipts.Count, interrupted = saveChecks.Progress.Data.InterruptedReceipt,
                     pendingTraps = saveChecks.Progress.Data.PendingTraps.Count });
@@ -277,6 +281,8 @@ namespace GraveyardKeepelago.Archipelago
 
         internal void ClearSaveChecks()
         {
+            _unlockOwnership?.Dispose();
+            _unlockOwnership = null;
             if (_checkSave != null) _diagnostics.Write("save-left", new { });
             _itemPackets?.SentInputs.Clear();
             Journal.Leave();

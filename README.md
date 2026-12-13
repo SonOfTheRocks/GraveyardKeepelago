@@ -37,6 +37,10 @@ use a neutral heading.
 Existing messages move smoothly to their new positions as the visible stack changes.
 
 The technology tree shows AP reward items and their recipients in native tooltips.
+AP-controlled recipes, work and perk unlocks require confirmed item receipts,
+including recipes that vanilla normally makes available without an unlock.
+Native tutorial restrictions are still active and can block early progress while
+the required AP recipe is missing; the companion tutorial-access fixes are pending.
 Previews show AP item colors from the placement flags; unknown classifications
 remain uncolored. They read placements without creating hints or checking locations
 and require the matching connected AP save. Recipe-book and quest technology reward dialogs

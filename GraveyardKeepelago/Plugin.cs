@@ -65,6 +65,7 @@ namespace GraveyardKeepelago
         internal QuestFlowChecks QuestFlowChecks => _archipelago?.QuestFlowChecks;
         internal LocationTriggerService GetLocationTriggers(GameSave save) => _archipelago?.GetLocationTriggers(save);
         internal TechnologyGameChecks GetTechnologyChecks(GameSave save) => _archipelago?.GetTechnologyChecks(save);
+        internal UnlockOwnership GetUnlockOwnership(GameSave save) => _archipelago?.GetUnlockOwnership(save);
         internal TechnologyRewardPreviews GetTechnologyPreviews(GameSave save) => _archipelago?.GetTechnologyPreviews(save);
         internal TechnologyRewardDialog RewardDialog { get; } = new();
 
@@ -131,6 +132,9 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(TrapQualityBadgePatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(FinishedCraftCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(UnlockCraftCheckPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(OwnedCraftLockPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(OwnedWorkAccessPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(OwnedPerkUnlockPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(CollectWorldItemCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(MoveWorldItemCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(MoveWorldItemToBagCheckPatch)).Patch();
