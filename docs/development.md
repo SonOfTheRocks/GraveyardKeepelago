@@ -79,16 +79,17 @@ save; leaving the save clears the displayed identity.
 
 The archive uses a hashed identity filename under
 `BepInEx/config/GraveyardKeepelago/Journal`. It retains 2,000 messages of at most
-2048 characters each. Credentials pass through the existing connection logger's
+4,096 UTF-16 code units each, matching PR #2's incoming-message limit. Credentials
+pass through the existing connection logger's
 redaction before truncation and persistence. Real sender-location item transfers
 are deduplicated; chat, hints and negative-location/cheat messages can repeat.
 Atomic replacement protects completed files. Corrupt, unsupported or mismatched
 archives are kept unchanged; storage errors leave an in-memory history and emit
 a generic warning. The journal is presentation history, not an item/check ledger.
 The pending inbox also retains at most 2,000 messages. The archive read limit is
-96 MiB, matching PR #2 and accommodating duplicated text/typed parts and JSON
+128 MiB, accommodating duplicated text/typed parts and JSON
 escaping at full capacity. Existing version-1 archives load without migration;
-the 2,048-character message limit and lack of journal backups are unchanged.
+the 256-part bound, 500-character composer limit and lack of journal backups remain.
 
 The journal mounts a native GameTabItemGUI after Map for the bound AP save.
 GameGUI's tab dictionaries and physical table share that order, including shoulder
