@@ -235,6 +235,12 @@ Prefix matches precede substring, ordered word-gap and single-typo matches.
 Suggestions preserve exact canonical spelling and Latin accents; control-bearing
 and oversized names cannot become drafts.
 
+Command descriptions reuse PR #2's parameter help, checked against the current
+`MultiServer.ClientMessageProcessor`: square brackets denote optional arguments,
+angle brackets required ones. In particular, hint and hint_location accept no-name
+invocations, while getitem requires an item name. Parameter help is literal label
+text only; completion still inserts the canonical command and a trailing space.
+
 The native popup, popup layout, key interception and selection model are adapted
 from the implementation in PR #2. It shows up to six literal-text candidates and
 the selected description above the input. Mouse hover/wheel and Up/Down select;
