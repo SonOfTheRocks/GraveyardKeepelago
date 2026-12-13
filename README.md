@@ -73,6 +73,7 @@ focused action, Option1 edits Message and Option2 goes to Latest. Shoulder butto
 cycle native tabs. Back leaves editing first, then closes the menu.
 The latest 2,000 messages are stored per seed/team/slot in
 `BepInEx/config/GraveyardKeepelago/Journal`.
+Received journal messages retain up to 4,096 characters each.
 Type a single-line message (up to 500 characters) and press **Enter** or select
 **Send** to submit it. With the suggestion list open, Enter inserts the selected
 suggestion first. The same field accepts explicitly typed AP commands.

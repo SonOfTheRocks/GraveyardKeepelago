@@ -51,10 +51,10 @@ public sealed class JournalPresentationTests : IDisposable
     public void TruncationAndCrNormalizationPreserveTextAndDoNotSplitSurrogates()
     {
         using var inbox = new JournalInbox(null!, value => value);
-        var parts = new List<JournalPart> { Part("Crème\r\n", JournalRole.Player), Part(new string('x', 2041) + "😀tail", JournalRole.Item) };
+        var parts = new List<JournalPart> { Part("Crème\r\n", JournalRole.Player), Part(new string('x', 4089) + "😀tail", JournalRole.Item) };
         inbox.Capture(string.Concat(parts.Select(part => part.Text)), parts: parts);
         var captured = Assert.Single(inbox.Drain());
-        Assert.Equal(2047, captured.Text.Length); Assert.DoesNotContain("\r", captured.Text);
+        Assert.Equal(4095, captured.Text.Length); Assert.DoesNotContain("\r", captured.Text);
         Assert.False(char.IsHighSurrogate(captured.Text.Last()));
         Assert.NotNull(captured.Parts); Assert.Equal(captured.Text, string.Concat(captured.Parts.Select(part => part.Text)));
         // A surrogate pair spanning parts must not be separated by generated color tags.

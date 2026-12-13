@@ -102,7 +102,7 @@ public sealed class JournalHistoryTests : IDisposable
     [Fact]
     public void FullLengthFormattedHistoryReloadsBeyondThePreviousFileSizeBound()
     {
-        var text = new string('é', 2048);
+        var text = new string('é', 4096);
         var history = History(); history.Bind("seed", 0, 1);
         history.Append(Enumerable.Range(0, 2000).Select(_ => new JournalEntry
         {
@@ -123,13 +123,52 @@ public sealed class JournalHistoryTests : IDisposable
     [Fact]
     public void ArchiveBoundAccommodatesEscapedTextAndMaximumPartMetadata()
     {
-        var text = new string('\u0001', 2048);
+        var text = new string('\u0001', 4096);
         var entry = new JournalEntry { Text = text, TransferKey = new string('x', 128),
             Parts = Enumerable.Range(0, 256).Select(_ => new JournalPart
-            { Text = new string('\u0001', 8), Role = JournalRole.Item, Flags = ItemFlags.Advancement }).ToList() };
+            { Text = new string('\u0001', 16), Role = JournalRole.Item, Flags = ItemFlags.Advancement }).ToList() };
         Assert.True(JournalPresentation.ValidParts(entry));
         var entryBytes = System.Text.Encoding.UTF8.GetByteCount(JsonConvert.SerializeObject(entry));
+        Assert.True((entryBytes + 1L) * 2000 > 96 * 1024 * 1024);
         Assert.True((entryBytes + 1L) * 2000 + 1024 < JournalHistory.MaxArchiveBytes);
+    }
+
+    [Theory]
+    [InlineData(2049, 2049)]
+    [InlineData(4096, 4096)]
+    [InlineData(4097, 4096)]
+    public void LongerNetworkMessagesKeepTheirPrefixFormattingAndPersistence(int length, int expected)
+    {
+        var text = "Crème [url=x] " + new string('x', length - 14);
+        var part = Construct<MessagePart>(MessagePartType.Text, new JsonMessagePart { Text = text }, null!);
+        var message = Construct<ServerChatLogMessage>(new[] { part }, text);
+        var messages = new Mock<IMessageLogHelper>(); using var inbox = new JournalInbox(messages.Object, value => value);
+        messages.Raise(value => value.OnMessageReceived += null!, message);
+        var captured = Assert.Single(inbox.Drain());
+        Assert.Equal(text[..expected], captured.Text);
+        Assert.Equal(captured.Text, Assert.Single(captured.Parts).Text);
+        Assert.StartsWith("Crème ［url=x］ ", JournalPresentation.Format(captured));
+        var history = History(); history.Bind("seed", 0, 1); history.Append([captured]);
+        var reload = History(); reload.Bind("seed", 0, 1);
+        Assert.Equal(captured.Text, Assert.Single(reload.Entries).Text);
+        Assert.Equal(JournalPresentation.Format(captured), JournalPresentation.Format(reload.Entries[0]));
+    }
+
+    [Fact]
+    public void LongMessageCredentialsAreRedactedAcrossPartsBeforeTruncationAndStorage()
+    {
+        var logger = new ConnectionLogger(Mock.Of<ILogger>());
+        logger.Protect(new ConnectionSettings("host", 38281, "slot", "secret-password", false));
+        using var inbox = new JournalInbox(null!, logger.Redact);
+        var first = new string('x', 4080) + "secret-";
+        var last = "password" + new string('y', 50);
+        inbox.Capture(first + last, parts: [new JournalPart { Text = first }, new JournalPart { Text = last }]);
+        var entry = Assert.Single(inbox.Drain());
+        Assert.Equal(4096, entry.Text.Length); Assert.Null(entry.Parts);
+        Assert.Contains("[redacted]", entry.Text); Assert.DoesNotContain("secret", entry.Text);
+        var history = History(); history.Bind("seed", 0, 1); history.Append([entry]);
+        var stored = File.ReadAllText(Path.Combine(_directory, history.Key + ".json"));
+        Assert.DoesNotContain("secret", stored); Assert.DoesNotContain("password", stored);
     }
 
     [Fact]

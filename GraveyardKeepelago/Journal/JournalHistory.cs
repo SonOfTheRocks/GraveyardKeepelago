@@ -10,7 +10,7 @@ namespace GraveyardKeepelago.Journal;
 
 internal sealed class JournalHistory
 {
-    internal const long MaxArchiveBytes = 96 * 1024 * 1024; // PR #2's bound; includes JSON parts and escaping.
+    internal const long MaxArchiveBytes = 128 * 1024 * 1024; // 2,000 escaped 4,096-character entries plus duplicated typed parts.
     private readonly string _directory;
     private readonly Action<string> _warning;
     private readonly List<JournalEntry> _entries = new();
