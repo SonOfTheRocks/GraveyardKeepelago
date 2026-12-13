@@ -71,7 +71,7 @@ retained history, the reader shows the oldest available message with a notice.
 On a controller, Up/Down scrolls, Left/Right selects actions, Select activates the
 focused action, Option1 edits Message and Option2 goes to Latest. Shoulder buttons
 cycle native tabs. Back leaves editing first, then closes the menu.
-The latest 200 messages are stored per seed/team/slot in
+The latest 2,000 messages are stored per seed/team/slot in
 `BepInEx/config/GraveyardKeepelago/Journal`.
 Type a single-line message (up to 500 characters) and press **Enter** or select
 **Send** to submit it. With the suggestion list open, Enter inserts the selected

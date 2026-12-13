@@ -22,7 +22,7 @@ internal sealed class JournalEntry
 // One subscription per actual network session. Network callbacks never touch Unity or storage.
 internal sealed class JournalInbox : IDisposable
 {
-    internal const int Limit = 200, TextLimit = 2048;
+    internal const int Limit = 2000, TextLimit = 2048;
     private readonly object _gate = new();
     private readonly Queue<JournalEntry> _pending = new();
     private readonly IMessageLogHelper _messages;
