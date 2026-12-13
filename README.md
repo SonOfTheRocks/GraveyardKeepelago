@@ -85,6 +85,8 @@ Unsent drafts are not stored and are discarded on close or connection/save chang
 Server responses appear in the open journal. If delivery is uncertain, check
 the history, then reopen before retrying; messages are never retried automatically.
 At the end of a command, a popup lists matching commands or names with a description.
+Command descriptions show parameter syntax: `[parameter]` is optional and
+`<parameter>` is required. These hints are not inserted into the message.
 Use **Up/Down**, mouse hover/wheel, or controller Up/Down to select a result.
 Click, **Tab/Enter**, or controller Select inserts it into the draft.
 **Esc** or controller Back dismisses the list first. Outside the open list, Tab

@@ -13,6 +13,29 @@ public sealed class JournalCompletionTests
     private JournalCompletionSuggestion[] Suggest(string text) => _source.Suggest(text, text.Length, text.Length, text.Length);
 
     [Theory]
+    [InlineData("!hint", "[item name]")]
+    [InlineData("!hint_location", "[location name]")]
+    [InlineData("!missing", "[location filter]")]
+    [InlineData("!checked", "[location filter]")]
+    [InlineData("!status", "[tag]")]
+    [InlineData("!countdown", "[seconds]")]
+    [InlineData("!alias", "[name]")]
+    [InlineData("!getitem", "<item name>")]
+    public void ParameterHelpExplainsSyntaxWithoutInsertingOrSendingIt(string command, string parameter)
+    {
+        var suggestion = Assert.Single(Suggest(command), value => value.Value == command + " ");
+        Assert.StartsWith(parameter + " — ", suggestion.Description);
+        var session = new Mock<IArchipelagoSession>(MockBehavior.Strict);
+        var composer = new JournalComposer(() => true, session.Object.Say, _source) { Draft = command };
+        var state = new JournalCompletionState(); state.Update(_source, command, command.Length, command.Length, command.Length);
+        var current = Assert.Single(state.Suggestions, value => value.Value == suggestion.Value);
+        Assert.True(state.Select(current, 6));
+        Assert.True(composer.ApplyCompletion(state));
+        Assert.Equal(command + " ", composer.Draft);
+        session.VerifyNoOtherCalls();
+    }
+
+    [Theory]
     [InlineData("!hi", "!hint ")] [InlineData("!HIN", "!hint ")] [InlineData("!hont", "!hint ")]
     [InlineData("!hint sto", "!hint Stone")] [InlineData("!hint FURN", "!hint Furnace")]
     [InlineData("!hint Furnce", "!hint Furnace")] [InlineData("!getItem sto", "!getitem Stone")]
