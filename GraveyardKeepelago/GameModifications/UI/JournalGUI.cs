@@ -16,7 +16,7 @@ internal sealed class JournalGUI : BaseGameGUI
     private long _revision;
     private NativeUiPrototypeCatalog _prototypes;
     private JournalScrollLayout _layout;
-    private readonly JournalScrollView _scroll = new();
+    private JournalScrollView _scroll;
     private readonly JournalCompletionState _completion = new();
     private readonly List<(UILabel Time, UILabel Body)> _pool = new();
     private readonly Dictionary<JournalEntry, float> _heights = new();
@@ -41,8 +41,9 @@ internal sealed class JournalGUI : BaseGameGUI
         (UIInput.selection == _current._input?.Input || _current._editFrame == Time.frameCount);
     internal static bool CanUseGameCallbacks => MainGame.game_started && MainGame.me?.player != null && MainGame.me.player.components.character != null;
 
-    internal void Build(JournalHistory history, Func<JournalComposer> composer)
+    internal void Build(JournalHistory history, Func<JournalComposer> composer, JournalPreferences preferences)
     {
+        _scroll = new JournalScrollView(preferences: preferences);
         _history = history; _createComposer = composer;
         _prototypes = new NativeUiPrototypeCatalog(GUIElements.me.dialog);
         gameObject.AddComponent<NativeFormMarker>();

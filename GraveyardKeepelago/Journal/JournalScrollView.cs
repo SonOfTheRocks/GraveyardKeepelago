@@ -5,7 +5,7 @@ using System.Globalization;
 
 namespace GraveyardKeepelago.Journal;
 
-internal sealed class JournalScrollView(TimeZoneInfo timezone = null)
+internal sealed class JournalScrollView(TimeZoneInfo timezone = null, JournalPreferences preferences = null)
 {
     private readonly TimeZoneInfo _timezone = timezone ?? TimeZoneInfo.Local;
     internal sealed class Row(JournalEntry entry, float y, float height, DateTime localTime, bool header = false)
@@ -29,10 +29,16 @@ internal sealed class JournalScrollView(TimeZoneInfo timezone = null)
     internal float Normalized => Maximum == 0 ? 1 : Offset / Maximum;
     internal float VisibleFraction => Total <= 0 ? 1 : Math.Min(1, Viewport / Total);
     internal bool AnchorExpired { get; private set; }
-    internal void Open() { Clear(); Filter = JournalFilter.All; IncludeOtherItems = false; }
+    internal void Open() { Clear(); Filter = JournalFilter.All; IncludeOtherItems = preferences?.IncludeOtherItems ?? false; }
     internal void Clear() { Rows = Array.Empty<Row>(); Offset = Total = Viewport = 0; AnchorExpired = false; }
     internal void NextFilter() { Filter = (JournalFilter)(((int)Filter + 1) % 4); Rows = Array.Empty<Row>(); Offset = Total = 0; }
-    internal void ToggleOtherItems() { IncludeOtherItems = !IncludeOtherItems; Rows = Array.Empty<Row>(); Offset = Total = 0; }
+    internal void ToggleOtherItems()
+    {
+        var next = !IncludeOtherItems;
+        if (preferences != null) preferences.IncludeOtherItems = next;
+        IncludeOtherItems = next;
+        Rows = Array.Empty<Row>(); Offset = Total = 0;
+    }
     internal void Refresh(IEnumerable<JournalEntry> entries, float viewport, Func<JournalEntry, float> measure, float headerHeight)
     {
         if (!(viewport > 0) || float.IsNaN(viewport) || float.IsInfinity(viewport)) throw new ArgumentOutOfRangeException(nameof(viewport));

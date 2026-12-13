@@ -132,7 +132,13 @@ duplicate-only batches do not. Refresh retains the filter, form and composer.
 Reopening starts with All; closing releases the view. Offline reading retains the
 same bound-save behavior. The 200-message limit and archive version remain unchanged.
 
-The native Other items button starts off on reopening, and applies to All and Items.
+The native Other items button applies to All and Items. `JournalPreferences` uses
+PR #2's BepInEx setting `Journal.IncludeOtherPlayersItems` (default false). The
+button saves changes through the normal config entry, and each journal opening
+reads that setting. It is a client-wide preference across saves and restarts;
+filter category and scroll position retain their existing opening behavior.
+Tests reload the actual configuration file and verify both enabled and disabled
+states through new view instances.
 It hides only item entries whose optional RelatedToMe metadata is explicitly false.
 The inbox captures the SDK's IsRelatedToActivePlayer value for item transfers;
 hints retain their System category without transfer ownership. Incoming/outgoing

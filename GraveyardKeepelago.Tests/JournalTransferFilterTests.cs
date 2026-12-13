@@ -1,4 +1,5 @@
 using System.Reflection;
+using BepInEx.Configuration;
 using Archipelago.MultiClient.Net.DataPackage;
 using Archipelago.MultiClient.Net.Enums;
 using Archipelago.MultiClient.Net.Helpers;
@@ -58,16 +59,36 @@ public sealed class JournalTransferFilterTests : IDisposable
     }
 
     [Fact]
-    public void ToggleReturnsToLatestAndReopeningRestoresDefault()
+    public void ToggleReturnsToLatestAndReopeningRestoresSavedPreference()
     {
         var entries = Enumerable.Range(0, 10).Select(index => Entry(index % 2 == 0)).ToList();
-        var view = new JournalScrollView(); Visible(view, entries); view.Move(-10); Assert.False(view.AtLatest);
+        var preferences = new JournalPreferences(new ConfigFile(Path.Combine(_directory, "client.cfg"), true));
+        var view = new JournalScrollView(preferences: preferences); Visible(view, entries); view.Move(-10); Assert.False(view.AtLatest);
         view.ToggleOtherItems(); Visible(view, entries); Assert.True(view.AtLatest);
         view.NextFilter(); Visible(view, entries); Assert.True(view.IncludeOtherItems);
-        view.Open(); Assert.False(view.IncludeOtherItems); Assert.Equal(JournalFilter.All, view.Filter);
-        Assert.Equal(5, Visible(view, entries).Length);
-        entries.Add(Entry(false)); Assert.Equal(5, Visible(view, entries).Length);
-        entries.Add(Entry(true)); Assert.Equal(6, Visible(view, entries).Length);
+        view.Open(); Assert.True(view.IncludeOtherItems); Assert.Equal(JournalFilter.All, view.Filter);
+        Assert.Equal(10, Visible(view, entries).Length);
+        entries.Add(Entry(false)); Assert.Equal(11, Visible(view, entries).Length);
+        entries.Add(Entry(true)); Assert.Equal(12, Visible(view, entries).Length);
+    }
+
+    [Fact]
+    public void OtherItemsSurvivesConfigReloadAndNewViewsInBothDirections()
+    {
+        var path = Path.Combine(_directory, "client.cfg");
+        JournalPreferences Reload() => new(new ConfigFile(path, true));
+        var preferences = Reload();
+        Assert.False(preferences.IncludeOtherItems);
+        var first = new JournalScrollView(preferences: preferences); first.Open();
+        first.ToggleOtherItems();
+        var afterRestart = Reload();
+        Assert.True(afterRestart.IncludeOtherItems);
+        var nextSaveView = new JournalScrollView(preferences: afterRestart); nextSaveView.Open();
+        Assert.Equal(2, Visible(nextSaveView, [Entry(true), Entry(false)]).Length);
+        nextSaveView.ToggleOtherItems();
+        var last = new JournalScrollView(preferences: Reload()); last.Open();
+        Assert.False(last.IncludeOtherItems);
+        Assert.Single(Visible(last, [Entry(true), Entry(false)]));
     }
 
     [Fact]
