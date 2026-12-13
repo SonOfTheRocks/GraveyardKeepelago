@@ -17,7 +17,7 @@ internal sealed class JournalPlayerTab : IDisposable
     private readonly UILabel _label;
     public bool IsReading => _view != null && _view.is_shown;
 
-    internal JournalPlayerTab(JournalHistory journal, Func<JournalComposer> composer)
+    internal JournalPlayerTab(JournalHistory journal, Func<JournalComposer> composer, JournalPreferences preferences)
     {
         _menu = GUIElements.me.game_gui;
         var tabs = Traverse.Create(_menu).Field("_tabs").GetValue<Dictionary<GameGUI.TabType, GameTabItemGUI>>();
@@ -33,7 +33,7 @@ internal sealed class JournalPlayerTab : IDisposable
         try
         {
             _view = root.AddComponent<JournalGUI>();
-            _view.Build(journal, composer);
+            _view.Build(journal, composer, preferences);
             _view.Init();
             var go = UnityEngine.Object.Instantiate(map.gameObject, map.transform.parent, false);
             _tab = go.GetComponent<GameTabItemGUI>();
