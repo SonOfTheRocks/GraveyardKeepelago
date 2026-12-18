@@ -23,7 +23,7 @@ namespace GraveyardKeepelago.Utilities
             {
                 var filePath = "game_data dumps\\" + fieldName + ".json";
                 var path = Path.GetFullPath(filePath);
-                logger.LogInfo($"Dumping {fieldName}  to {filePath}");
+                logger.LogDebug($"Dumping {fieldName}  to {filePath}");
 
                 var value = typeof(GameBalance).GetField(fieldName).GetValue(gb);
                 if (!value.GetType().IsSerializable)
@@ -35,12 +35,12 @@ namespace GraveyardKeepelago.Utilities
                     var settings = new JsonSerializerSettings{ ReferenceLoopHandling = ReferenceLoopHandling.Ignore };
                     var serializedValue = JsonConvert.SerializeObject(value, settings);
                     
-                    logger.LogInfo($"Successfully serialized {serializedValue.Length} characters, writing file");
+                    logger.LogDebug($"Successfully serialized {serializedValue.Length} characters, writing file");
                     File.WriteAllText(path, serializedValue);
                 }
             }
 
-            logger.LogInfo($"Dumping finished");
+            logger.LogDebug($"Dumping finished");
         }
 
         public static void DumpPlayerRes(ILogger logger)
@@ -53,9 +53,9 @@ namespace GraveyardKeepelago.Utilities
                 .Select((key, index) => new {key, value = res_values[index]})
                 .ToDictionary(x => x.key, x => x.value);
             
-            logger.LogInfo($"Dumping player res");
+            logger.LogDebug($"Dumping player res");
             foreach (var kvp in dict)
-                logger.LogInfo($"\t{kvp.Key}: {kvp.Value}");
+                logger.LogDebug($"\t{kvp.Key}: {kvp.Value}");
         }
 
         public static void DumpAllFlowScripts(ILogger logger)
@@ -65,7 +65,7 @@ namespace GraveyardKeepelago.Utilities
 
             FlowScript[] scripts = Resources.LoadAll<FlowScript>("FlowCanvas");
 
-            logger.LogInfo($"Found {scripts.Length} FlowScripts");
+            logger.LogDebug($"Found {scripts.Length} FlowScripts");
 
             foreach (var fs in scripts)
                 DumpFlowScript(logger, fs);
@@ -79,7 +79,7 @@ namespace GraveyardKeepelago.Utilities
             string json = fs.Serialize(true, null);
             string filePath = Path.Combine(exportPath, fs.name + ".json");
             File.WriteAllText(filePath, json);
-            logger.LogInfo($"Exported FlowGraph: {fs.name} → {filePath}");
+            logger.LogDebug($"Exported FlowGraph: {fs.name} → {filePath}");
         }
     }
 }

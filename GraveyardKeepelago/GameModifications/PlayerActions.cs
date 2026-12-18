@@ -74,7 +74,7 @@ public class PlayerActions : IPlayerActions
         var player = MainGame.me.player;
         var pos = player.transform.position + player.transform.forward;
 
-        _logger.LogInfo($"Dropping Item '{itemID}'");
+        _logger.LogDebug($"Dropping Item '{itemID}'");
 
         var techpoint_amount = 100;
         if (itemID.StartsWith("techpoints"))

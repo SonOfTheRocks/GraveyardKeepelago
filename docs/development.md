@@ -38,6 +38,13 @@ startup, connection/save binding and the reported failure. The mod does not enab
 disk logging or change the user's BepInEx log configuration. Journal JSON is not
 required for diagnosis. No journal backup is maintained.
 
+The console filter applies to BepInEx's console listener. It hides Debug messages,
+routine Unity Info and Message output, and the known Unity messages listed in
+`ConsoleNoiseWhitelist`. AP diagnostics and server messages use the mod's log
+source. The BepInEx disk listener receives events according to its configured
+levels, including messages hidden from the console. Include Debug in the disk
+levels when collecting resource, inventory, combat or dump diagnostics.
+
 `AP diagnostic` records carry a stable event name and single-line JSON payload.
 Runtime context includes the actual on-disk DLL SHA-256, module ID, client version,
 Unity-reported application version, shared-data version and a digest over the
