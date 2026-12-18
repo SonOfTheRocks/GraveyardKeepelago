@@ -13,6 +13,12 @@ The apworld can be found [here] (Not yet available)
 * Download this mod from the [releases page](https://github.com/SonOfTheRocks/GraveyardKeepelago/releases)
 * Put this mod (the .dll file) in the BepInEx/plugins folder
 
+## Sleeping
+
+You can go to bed at full energy and sanity in both regular and Archipelago saves.
+When energy and health are already full, the game wakes you automatically and
+saves as usual.
+
 ## Connection
 
 Open the Archipelago button on the title screen, enter the server as `host:port`,
