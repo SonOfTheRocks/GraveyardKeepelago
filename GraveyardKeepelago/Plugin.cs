@@ -83,12 +83,6 @@ namespace GraveyardKeepelago
         {
             try
             {
-                // cut out the log.info messages the graveyard keeper devs left behind
-                //Debug.unityLogger.filterLogType = LogType.Warning;
-
-                // cut out the log.info and log.warning messages the graveyard keeper devs left behind
-                Debug.unityLogger.filterLogType = LogType.Error;
-
                 // Plugin startup logic
                 Logger.LogInfo($"Loading {PluginInfo.PLUGIN_GUID}...");
                 Instance = this;
@@ -98,6 +92,14 @@ namespace GraveyardKeepelago
                 new DiagnosticLog(_logger.LogInfo).Runtime(Application.version);
 
                 _harmony = new Harmony(PluginInfo.PLUGIN_NAME);
+                try
+                {
+                    _harmony.CreateClassProcessor(typeof(ConsoleNoisePatch)).Patch();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning($"Could not install the BepInEx console filter: {ex.Message}");
+                }
                 //_harmony.PatchAll();
 
                 _archipelago = new GKArchipelagoClient(_logger, _harmony, OnItemReceived,
