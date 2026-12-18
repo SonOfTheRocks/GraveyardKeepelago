@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using GraveyardKeepelago.Locations;
 using GraveyardKeepelago.Logic;
+using GraveyardKeepelago.Items;
+using static GraveyardKeepelago.GameModifications.PlayerUtilities;
 
 namespace GraveyardKeepelago.Technologies;
 
@@ -24,17 +26,11 @@ internal sealed class TechnologyGameChecks
 
         foreach (var item in enabledItems)
         {
-            var grant = item.Grant;
-            Add(_crafts, grant.CraftIDs);
-            Add(_works, grant.WorkIDs);
-            Add(_perks, grant.PerkIDs);
-            if (grant.PerkID != null)
-                _perks.Add(Canonical(grant.PerkID));
-            if (grant.Stages != null)
+            foreach (var (type, id) in ItemGrantFactory.AllUnlocks(item.Grant))
             {
-                var controlled = grant.Type == "progressive_craft_unlock" ? _crafts : _works;
-                foreach (var stage in grant.Stages)
-                    Add(controlled, stage);
+                if (string.IsNullOrEmpty(id)) continue;
+                var controlled = type == UnlockType.Craft ? _crafts : type == UnlockType.Work ? _works : _perks;
+                controlled.Add(Canonical(id));
             }
         }
     }
@@ -92,9 +88,4 @@ internal sealed class TechnologyGameChecks
     private static IEnumerable<string> Uncontrolled(IEnumerable<string> ids, HashSet<string> controlled)
         => ids.Select(Canonical).Where(id => !string.IsNullOrEmpty(id) && !controlled.Contains(id));
 
-    private static void Add(HashSet<string> target, IEnumerable<string> ids)
-    {
-        if (ids != null)
-            target.UnionWith(ids.Select(Canonical));
-    }
 }

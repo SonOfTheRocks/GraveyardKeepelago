@@ -39,18 +39,14 @@ internal sealed class ItemGrantFactory
         {
             case "trap": return new TrapGrant(grant.TrapID);
             case "game_item": return new PhysicalItemGrant(grant.ItemID);
-            case "craft_unlock": return Unlock(Craft, grant.CraftIDs);
+            case "craft_unlock":
             case "work_unlock":
-                return new UnlockGrant(grant.WorkIDs.Select(id => (Work, id))
-                    .Concat(grant.PerkIDs.Select(id => (Perk, id))).ToArray());
             case "perk_unlock":
-                return new UnlockGrant(new[] { (Perk, grant.PerkID) }
-                    .Concat(grant.CraftIDs.Select(id => (Craft, id)))
-                    .Concat(grant.WorkIDs.Select(id => (Work, id))).ToArray());
+                return new UnlockGrant(Unlocks(grant, previousReceipts).ToArray());
             case "progressive_craft_unlock":
             case "progressive_work_unlock":
                 return previousReceipts < grant.Stages.Count
-                    ? Unlock(grant.Type == "progressive_craft_unlock" ? Craft : Work, grant.Stages[previousReceipts])
+                    ? new UnlockGrant(Unlocks(grant, previousReceipts).ToArray())
                     : new CompletedGrant();
             case "permanent_buff": return new PermanentBuffGrant(grant.BuffID);
             case "relation": return new RelationGrant(grant.NpcID, grant.Amount);
@@ -63,8 +59,25 @@ internal sealed class ItemGrantFactory
         }
     }
 
-    private static UnlockGrant Unlock(PlayerUtilities.UnlockType type, IEnumerable<string> ids)
-        => new(ids.Select(id => (type, id)).ToArray());
+    internal static IEnumerable<(PlayerUtilities.UnlockType Type, string ID)> Unlocks(ClientContractGrant grant, int previous)
+    {
+        IEnumerable<(PlayerUtilities.UnlockType, string)> IDs(PlayerUtilities.UnlockType type, IEnumerable<string> ids)
+            => (ids ?? Enumerable.Empty<string>()).Select(id => (type, id));
+        return grant.Type switch
+        {
+            "craft_unlock" => IDs(Craft, grant.CraftIDs),
+            "work_unlock" => IDs(Work, grant.WorkIDs).Concat(IDs(Perk, grant.PerkIDs)),
+            "perk_unlock" => IDs(Perk, new[] { grant.PerkID }).Concat(IDs(Craft, grant.CraftIDs)).Concat(IDs(Work, grant.WorkIDs)),
+            "progressive_craft_unlock" or "progressive_work_unlock" => previous < grant.Stages.Count
+                ? IDs(grant.Type == "progressive_craft_unlock" ? Craft : Work, grant.Stages[previous])
+                : Enumerable.Empty<(PlayerUtilities.UnlockType, string)>(),
+            _ => Enumerable.Empty<(PlayerUtilities.UnlockType, string)>(),
+        };
+    }
+
+    internal static IEnumerable<(PlayerUtilities.UnlockType Type, string ID)> AllUnlocks(ClientContractGrant grant)
+        => grant.Type is "progressive_craft_unlock" or "progressive_work_unlock"
+            ? Enumerable.Range(0, grant.Stages.Count).SelectMany(stage => Unlocks(grant, stage)) : Unlocks(grant, 0);
 
     internal sealed class CompletedGrant : IItemGrant
     {

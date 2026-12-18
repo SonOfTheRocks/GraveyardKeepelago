@@ -2,6 +2,7 @@ using System;
 using FlowCanvas;
 using FlowCanvas.Nodes;
 using HarmonyLib;
+using GraveyardKeepelago.GameModifications.Patches;
 
 namespace GraveyardKeepelago.Locations.Patches;
 
@@ -40,7 +41,8 @@ internal static class QuestFlowPatch
                 var handler = checks.Wrap(current, target.pointer, continuation == null ? null : new FlowHandler(continuation.Call),
                     graph, node.ID, answerIndex, targetNode.ID, targetNode.GetType().Name,
                     craft == null ? null : () => Plugin.Instance?.GetTechnologyChecks(MainGame.me?.save)
-                        ?.ShouldSuppressScriptCraft(graph, craft.value) == true);
+                        ?.ShouldSuppressScriptCraft(graph, craft.value) == true,
+                    flow => TutorialDoorAccess.TryHandle(graph, targetNode, flow));
                 if (handler != current)
                     source.BindTo(handler);
             }

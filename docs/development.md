@@ -619,6 +619,58 @@ craft, item, technology and phrase IDs retain their exact game spelling, includi
 Cyrillic characters. Never transliterate them. Shared validation checks public
 names separately from native identifiers.
 
+## AP unlock ownership
+
+`UnlockOwnership` adapts PR #2's controlled/owned distinction to the current
+confirmed `SaveProgress.Receipts` ledger. It derives ownership from exact item
+names and confirmed occurrence counts; no second ownership record or archive
+format is introduced. Pending/interrupted attempts do not count as receipt.
+`ItemGrantFactory.Unlocks/AllUnlocks` share the direct, composite and progressive
+payload mapping between delivery, technology filtering and ownership. Only the
+validated slot's enabled items define controlled IDs. Native IDs retain exact
+spelling; only the existing `@` presentation prefix is canonicalized.
+
+On binding, `NativeUnlockOwnership` snapshots and enables native `needs_unlock`
+and `need_unlock_work` flags for controlled definitions, removes unreceived native
+recipe/work pre-unlocks and restores confirmed recipe/work IDs. Flag changes are
+restored on save cleanup or partial setup failure. Native definition flags matter
+because RefugeesCampEngine also reads recipe unlock flags directly, without
+calling CraftDefinition.IsLocked. The setup failure path restores native lists
+and reports an InvalidDataException through the existing binding rejection path.
+
+Craft IsLocked and work IsWorkAvailible checks enforce ownership while preserving
+other native restrictions. Craft/Perk unlock prefixes block unreceived controlled
+unlocks but allow current item-application calls; existing craft-location checks
+still run before the ownership guard. Ownership remains active offline for the
+same bound save, and disappears for another or cleared save. New confirmed
+receipts update the ownership cache on its next access. Denied unlock attempts and
+recipe/work reconciliation use the protected Info diagnostics.
+
+Existing unconfirmed perk stat effects are not
+reversed or reapplied; reconciliation handles recipe/work lists, while the perk
+guard prevents subsequent unauthorized native UnlockPerk calls. Tests cover pure
+ownership, receipt reload/interruption, DLC combinations and native flag field
+restoration using uninitialized definition fixtures. They do not execute Unity,
+install Harmony, or validate live tutorial progression.
+
+`MorgueAccessPolicy` and `TutorialAccessPolicy` reuse PR #2's exact flag, graph,
+object and quest IDs. They activate with the same bound-save ownership scope,
+including offline use, and require no fabricated quest completions or saved flag
+changes. Player GetParam reads ignore `in_tutorial`, the two morgue-specific
+teleport flags, and general `lock_tp` only for morgue reason 1. Only the two
+blocked bed/script pairs are redirected to `sleep`; first-sleep story remains
+native. The `Teleport` flow can take the cellar-key pass branch; other reads of
+that key still preserve Gerry's introduction/rewards. Home-exit reason 0 is
+bypassed only after get_out_from_house and before the first donkey conversation.
+
+Door dispatch runs inside the existing current-slot Flow wrapper, after stale
+route rejection and outside received-item application. It carries the slot token
+into its continuation, so delayed old-save flows cannot unlock a new slot's
+doors. A handled access read does not publish checks or suppress quest rewards;
+unhandled nodes continue normal tracking. Policy tests cover vanilla/non-player
+reads, both beds, other locks/reasons and saved-quest home-return cases. Wrapper
+tests cover stale slots, item application and absence of access-generated checks.
+
 Received grants and native technology filtering use the same enabled shared
 item definitions. Native research must not grant controlled recipes, works or
 perks early. Regression tests cover filtering, receipt stages and disabled DLCs.
