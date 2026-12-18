@@ -18,6 +18,14 @@ namespace GraveyardKeepelago.GameModifications
             InitializeBasePatch();
             PatchMainMenu();
             AddSkipIntroCapability();
+            try
+            {
+                _harmony.CreateClassProcessor(typeof(FullEnergySleepPatch)).Patch();
+            }
+            catch (System.Exception ex)
+            {
+                _logger.LogWarning($"Could not enable sleeping at full energy: {ex.Message}");
+            }
             
             // slow
             AddResourceLoadLogging();
