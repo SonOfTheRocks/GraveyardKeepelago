@@ -112,6 +112,20 @@ public sealed class TechnologyGameChecksTests
         Assert.Equal([40L], Assert.Single(sent));
     }
 
+    [Theory]
+    [InlineData("Jelly", "Jelly - Unlock", 1)]
+    [InlineData("Honey cake", "Honey Cake - Unlock", 3)]
+    public void NativeQuestUnlockReportsItsResearchChecks(string technology, string prefix, int count)
+    {
+        var active = Enumerable.Range(1, count).ToDictionary(index => $"{prefix} {index}", index => (long)index);
+        var (checks, sent) = BindOnline(active);
+        Assert.True(checks.TryUnlock(technology, purchased: false, () => { }, fromSharedGrant: true));
+        Assert.Empty(sent);
+        Assert.True(checks.TryUnlock(technology, purchased: false, () => { }));
+        Assert.True(checks.TryUnlock(technology, purchased: false, () => { }));
+        Assert.Equal(active.Values.ToArray(), Assert.Single(sent));
+    }
+
     [Fact]
     public void OfflineActionsReloadAndReplayOnlyForTheOriginalSlot()
     {

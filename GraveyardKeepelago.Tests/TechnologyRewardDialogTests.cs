@@ -157,7 +157,7 @@ public sealed class TechnologyRewardDialogTests
             .Distinct().Select((name, index) => (name, id: (long)index)).ToDictionary(pair => pair.name, pair => pair.id);
         active.Remove(Book);
         var feed = new TechnologyRewardPreviews(catalog, active, Enabled, _ => throw new InvalidOperationException(), _ => { });
-        foreach (var (technology, definition) in catalog.Definitions.Where(pair => pair.Value.RecipeItem != null || pair.Value.QuestReward != null))
+        foreach (var (technology, definition) in catalog.Definitions.Where(pair => pair.Value.RecipeItem != null || pair.Value.QuestReward != null || pair.Value.QuestUnlock))
         {
             var dialog = new TechnologyRewardDialog();
             dialog.Open(feed, technology, definition.RecipeItem, true, false, false, false);
