@@ -49,9 +49,16 @@ internal sealed class TechnologyRewardPreviews
         _placements.TryGetValue(id, out var placement) ? placement : null;
 
     internal bool IsRewardDialog(string technology, string usedBook, bool forced, bool reveal, bool pseudotech, bool sharedGrant)
-        => forced && !reveal && !pseudotech && !sharedGrant && Locations(technology).Length > 0 &&
-           _catalog.Definitions.TryGetValue(technology, out var definition) &&
-           (definition.QuestReward != null || definition.RecipeItem != null && definition.RecipeItem == usedBook);
+    {
+        if (reveal || pseudotech || sharedGrant || Locations(technology).Length == 0)
+            return false;
+
+        var definition = _catalog.Definitions[technology];
+        var questUnlock = definition.QuestReward != null;
+        return forced
+            ? questUnlock || definition.RecipeItem != null && definition.RecipeItem == usedBook
+            : !questUnlock && definition.RecipeItem == null;
+    }
 
     internal bool Update(float now)
     {
