@@ -31,7 +31,13 @@ internal sealed class JournalScrollView(TimeZoneInfo timezone = null, JournalPre
     internal bool AnchorExpired { get; private set; }
     internal void Open() { Clear(); Filter = JournalFilter.All; IncludeOtherItems = preferences?.IncludeOtherItems ?? false; }
     internal void Clear() { Rows = Array.Empty<Row>(); Offset = Total = Viewport = 0; AnchorExpired = false; }
-    internal void NextFilter() { Filter = (JournalFilter)(((int)Filter + 1) % 4); Rows = Array.Empty<Row>(); Offset = Total = 0; }
+    internal void SelectFilter(JournalFilter filter)
+    {
+        if (Filter == filter) return;
+        Filter = filter;
+        Rows = Array.Empty<Row>();
+        Offset = Total = 0;
+    }
     internal void ToggleOtherItems()
     {
         var next = !IncludeOtherItems;

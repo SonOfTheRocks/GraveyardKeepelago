@@ -103,15 +103,15 @@ Click, **Tab/Enter**, or controller Select inserts it into the draft.
 keeps normal focus navigation. Selections and edits in the middle are left alone.
 Choosing a suggestion does not send it; press Enter again with the list closed
 or select **Send**. Controller Select follows the same rule while editing Message.
-The **Filter** button cycles **All → Chat → Items → System** within the open
-history. Incoming messages retain the selected filter and draft. Switching filters
-returns to Latest and keeps the message draft.
+Select **All**, **My Items**, **Chat**, or **System** above the history. Incoming
+messages retain the selected filter and draft. Switching filters returns to Latest
+and keeps the message draft.
 Hints and command replies appear under System. Entries without a recorded
 category remain visible under All. Reopening starts with All again.
-**Other items** shows or hides transfers between other players in All and Items.
+**Other items** shows or hides transfers between other players in All and My Items.
 The choice is saved in the client configuration and survives reopening the journal,
 changing saves and restarting the game. It defaults to off.
-It starts off on reopening; changing it returns to Latest and keeps the draft.
+Changing it returns to Latest and keeps the draft.
 Your incoming/outgoing transfers remain visible. Older entries without recorded
 transfer ownership also remain visible. Hints and command replies stay under System.
 Player names and item categories use AP colors from the server's typed message

@@ -243,7 +243,11 @@ public sealed class JournalHistoryTests : IDisposable
         var reload = History(); reload.Bind("seed", 0, 1);
         Assert.Equal(new[] { JournalKind.Chat, JournalKind.Item, JournalKind.System }, reload.Entries.Select(entry => entry.Kind));
         var view = new JournalScrollView();
-        for (var i = 0; i < 4; i++) { view.NextFilter(); view.Refresh(reload.Entries, 20, _ => 100, 5); }
+        foreach (var filter in Enum.GetValues<JournalFilter>())
+        {
+            view.SelectFilter(filter);
+            view.Refresh(reload.Entries, 20, _ => 100, 5);
+        }
         Assert.Equal(saved, File.ReadAllText(path));
     }
 
@@ -256,7 +260,12 @@ public sealed class JournalHistoryTests : IDisposable
         var history = History(); history.Bind("seed", 0, 1);
         Assert.Equal(JournalKind.Uncategorized, Assert.Single(history.Entries).Kind);
         var view = new JournalScrollView(); view.Refresh(history.Entries, 20, _ => 100, 5); Assert.Equal("older entry", Assert.Single(view.Rows, row => !row.IsDayHeader).Entry.Text);
-        for (var i = 0; i < 3; i++) { view.NextFilter(); view.Refresh(history.Entries, 20, _ => 100, 5); Assert.Empty(view.Rows); }
+        foreach (var filter in new[] { JournalFilter.Chat, JournalFilter.Items, JournalFilter.System })
+        {
+            view.SelectFilter(filter);
+            view.Refresh(history.Entries, 20, _ => 100, 5);
+            Assert.Empty(view.Rows);
+        }
         var invalid = JsonConvert.SerializeObject(new { Version = 1, Key = key, Entries = new[] { new { Text = "bad", Kind = 99 } } });
         File.WriteAllText(path, invalid); var warnings = new List<string>();
         var rejected = History(warnings.Add); rejected.Bind("seed", 0, 1); rejected.Append([Entry("local")]);

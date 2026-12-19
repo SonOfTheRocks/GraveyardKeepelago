@@ -13,9 +13,7 @@ internal sealed class NativeActionButton
     internal GameObject GameObject => _frame.gameObject;
     internal NativeActionButton(NativeUiPrototypeCatalog prototypes, DialogGUI dialog, Transform parent, string text, Action clicked, int depth)
     {
-        var source = dialog.GetComponentInChildren<DialogButtonGUI>(true).GetComponentInChildren<UIButton>(true);
-        var background = source.tweenTarget.GetComponent<UIBasicSprite>();
-        if (background == null) throw new InvalidOperationException("Native button background is missing.");
+        var (source, background) = NativeUiPrototypeCatalog.FindDialogButton(dialog);
         _root = new GameObject("Native form action");
         _root.layer = parent.gameObject.layer; _root.transform.SetParent(parent, false);
         _root.SetActive(false);
@@ -52,6 +50,7 @@ internal sealed class NativeActionButton
         _button.onClick.Add(new EventDelegate((EventDelegate.Callback)(() => clicked())));
     }
     internal void SetText(string text) => _label.text = text;
+    internal void SetTextColor(Color color) => _label.color = color;
     internal void Place(float x, float y, float width, float height)
     {
         _root.transform.localPosition = new Vector3(x, y, 0);

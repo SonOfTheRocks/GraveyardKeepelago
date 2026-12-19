@@ -51,10 +51,10 @@ public sealed class JournalTransferFilterTests : IDisposable
         var before = JsonConvert.SerializeObject(entries); var view = new JournalScrollView(TimeZoneInfo.Utc);
         Assert.Equal(new[] { entries[0], entries[2], entries[3], entries[4] }, Visible(view, entries));
         view.ToggleOtherItems(); Assert.Equal(entries, Visible(view, entries));
-        view.NextFilter(); Assert.Equal(new[] { entries[3] }, Visible(view, entries));
-        view.NextFilter(); Assert.Equal(entries[..3], Visible(view, entries));
+        view.SelectFilter(JournalFilter.Chat); Assert.Equal(new[] { entries[3] }, Visible(view, entries));
+        view.SelectFilter(JournalFilter.Items); Assert.Equal(entries[..3], Visible(view, entries));
         view.ToggleOtherItems(); Assert.Equal(new[] { entries[0], entries[2] }, Visible(view, entries));
-        view.NextFilter(); Assert.Equal(new[] { entries[4] }, Visible(view, entries));
+        view.SelectFilter(JournalFilter.System); Assert.Equal(new[] { entries[4] }, Visible(view, entries));
         Assert.Equal(before, JsonConvert.SerializeObject(entries));
     }
 
@@ -65,7 +65,7 @@ public sealed class JournalTransferFilterTests : IDisposable
         var preferences = new JournalPreferences(new ConfigFile(Path.Combine(_directory, "client.cfg"), true));
         var view = new JournalScrollView(preferences: preferences); Visible(view, entries); view.Move(-10); Assert.False(view.AtLatest);
         view.ToggleOtherItems(); Visible(view, entries); Assert.True(view.AtLatest);
-        view.NextFilter(); Visible(view, entries); Assert.True(view.IncludeOtherItems);
+        view.SelectFilter(JournalFilter.Items); Visible(view, entries); Assert.True(view.IncludeOtherItems);
         view.Open(); Assert.True(view.IncludeOtherItems); Assert.Equal(JournalFilter.All, view.Filter);
         Assert.Equal(10, Visible(view, entries).Length);
         entries.Add(Entry(false)); Assert.Equal(11, Visible(view, entries).Length);

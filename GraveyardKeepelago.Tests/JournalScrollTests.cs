@@ -52,20 +52,22 @@ public sealed class JournalScrollTests
         JournalEntry[] entries = [Entry("chat"), Entry("item", JournalKind.Item), Entry("system", JournalKind.System), Entry("chat looking", JournalKind.Uncategorized)];
         var view = new JournalScrollView(); Refresh(view, entries);
         Assert.Equal(entries, Messages(view).Select(row => row.Entry));
-        view.NextFilter(); Refresh(view, entries); Assert.Equal("chat", Assert.Single(Messages(view)).Entry.Text);
-        view.NextFilter(); Refresh(view, entries); Assert.Equal("item", Assert.Single(Messages(view)).Entry.Text);
-        view.NextFilter(); Refresh(view, entries); Assert.Equal("system", Assert.Single(Messages(view)).Entry.Text);
-        view.NextFilter(); Refresh(view, entries); Assert.Equal(4, Messages(view).Length);
+        view.SelectFilter(JournalFilter.Items); Refresh(view, entries); Assert.Equal("item", Assert.Single(Messages(view)).Entry.Text);
+        view.SelectFilter(JournalFilter.System); Refresh(view, entries); Assert.Equal("system", Assert.Single(Messages(view)).Entry.Text);
+        view.SelectFilter(JournalFilter.Chat); Refresh(view, entries); Assert.Equal("chat", Assert.Single(Messages(view)).Entry.Text);
+        view.SelectFilter(JournalFilter.All); Refresh(view, entries); Assert.Equal(4, Messages(view).Length);
     }
 
     [Fact]
     public void EmptyFilterCanReceiveMessagesAndExcludedMessagesCannotMoveReading()
     {
         var entries = Entries(10).ToList(); var view = new JournalScrollView();
-        view.NextFilter(); Refresh(view, entries); view.Move(-35);
+        view.SelectFilter(JournalFilter.Chat); Refresh(view, entries); view.Move(-35);
+        var offset = view.Offset;
+        view.SelectFilter(JournalFilter.Chat); Refresh(view, entries); Assert.Equal(offset, view.Offset);
         entries.Add(Entry("excluded", JournalKind.Item)); Refresh(view, entries); Assert.Equal(40, view.Offset);
-        view.NextFilter(); Refresh(view, entries); Assert.Equal("excluded", Assert.Single(Messages(view)).Entry.Text);
-        view.NextFilter(); Refresh(view, entries); Assert.Empty(view.Rows); Assert.True(view.AtLatest); Assert.Equal(1, view.VisibleFraction);
+        view.SelectFilter(JournalFilter.Items); Refresh(view, entries); Assert.Equal("excluded", Assert.Single(Messages(view)).Entry.Text);
+        view.SelectFilter(JournalFilter.System); Refresh(view, entries); Assert.Empty(view.Rows); Assert.True(view.AtLatest); Assert.Equal(1, view.VisibleFraction);
         entries.Add(Entry("received", JournalKind.System)); Refresh(view, entries); Assert.Single(Messages(view));
         view.Open(); Refresh(view, entries); Assert.Equal(JournalFilter.All, view.Filter); Assert.True(view.AtLatest);
         view.Clear(); Assert.Empty(view.Rows); Assert.Equal(0, view.Offset);
@@ -98,11 +100,18 @@ public sealed class JournalScrollTests
     public void LayoutSeparatesHistoryTimeScrollbarAndFooter(float width, float height, float line, float time)
     {
         var layout = new JournalScrollLayout(width, height, line, time);
-        Assert.True(layout.Filter.Bottom > layout.History.Top);
-        Assert.True(layout.Filter.X + layout.Filter.Width < layout.OtherItems.X);
-        Assert.Equal(layout.Filter.Top, layout.OtherItems.Top);
-        Assert.Equal(layout.Filter.Height, layout.OtherItems.Height);
-        Assert.True(layout.History.Bottom > layout.Status.Top);
+        Assert.Equal(4, layout.Filters.Length);
+        var buttons = layout.Filters.Append(layout.OtherItems).ToArray();
+        foreach (var (left, right) in buttons.Zip(buttons.Skip(1)))
+        {
+            Assert.True(left.Right < right.X);
+            Assert.Equal(left.Top, right.Top);
+            Assert.Equal(left.Height, right.Height);
+        }
+        Assert.True(buttons[0].Bottom > layout.History.Top);
+        Assert.True(layout.History.Bottom > layout.FooterDividerY);
+        Assert.True(layout.FooterDividerY > layout.Status.Top);
+        Assert.True(layout.FooterDividerY > layout.Latest.Top);
         Assert.True(layout.Status.Bottom > layout.Input.Top);
         Assert.True(layout.Input.Bottom > layout.Help.Top);
         Assert.True(layout.History.X + layout.History.Width < layout.Scrollbar.X);
