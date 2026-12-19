@@ -11,6 +11,7 @@ namespace GraveyardKeepelago.Archipelago;
 // Keep credentials out of every level, including asynchronous reconnect logs.
 internal sealed class ConnectionLogger : Logger
 {
+    private const string RedactionMarker = "[redacted]";
     private readonly ILogger _target;
     private volatile string[] _credentials = Array.Empty<string>();
 
@@ -52,8 +53,21 @@ internal sealed class ConnectionLogger : Logger
     private string RedactText(string message)
     {
         foreach (var credential in _credentials)
-            message = message.Replace(credential, "[redacted]");
+            message = message.Replace(credential, RedactionMarker);
         return message;
+    }
+
+    internal string ReportMenuFailure(string message)
+    {
+        var diagnostic = Redact(message);
+        if (!string.IsNullOrWhiteSpace(diagnostic))
+        {
+            _target.LogError(diagnostic);
+            if (!diagnostic.Contains(RedactionMarker) && string.Equals(message, diagnostic, StringComparison.Ordinal))
+                return message;
+        }
+
+        return "Connection failed. Check the server address, slot name, and room password, then try again.";
     }
 
     public override void LogError(string message) => _target.LogError(Redact(message));
