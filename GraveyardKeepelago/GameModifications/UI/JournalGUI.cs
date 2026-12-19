@@ -127,8 +127,7 @@ internal sealed class JournalGUI : BaseGameGUI
         width /= fit; height /= fit;
         if (!force && Mathf.Approximately(width, _width) && Mathf.Approximately(height, _height)) return;
         _width = width; _height = height;
-        _measure.text = "00:00"; _measure.overflowMethod = UILabel.Overflow.ResizeFreely;
-        var timeWidth = _measure.printedSize.x;
+        var timeWidth = _layout?.TimeWidth ?? MeasureTimeWidth();
         _layout = new JournalScrollLayout(width, height, _measure.fontSize, timeWidth);
         _panels.Place(width, height, _layout.FooterDividerY);
         _measure.width = Mathf.FloorToInt(_layout.BodyWidth); _measure.overflowMethod = UILabel.Overflow.ResizeHeight;
@@ -146,6 +145,13 @@ internal sealed class JournalGUI : BaseGameGUI
         RebuildPopup();
         if (_composer != null) Rebuild();
     }
+    private float MeasureTimeWidth()
+    {
+        _measure.UpdateNGUIText();
+        try { return JournalScrollLayout.MeasureTimeWidth(NGUIText.GetGlyphWidth, NGUIText.finalSpacingX); }
+        finally { NGUIText.bitmapFont = null; NGUIText.dynamicFont = null; }
+    }
+
     private static void Place(UILabel label, JournalRect bounds)
     { label.transform.localPosition = new Vector3(bounds.X, bounds.Top, 0); label.width = Mathf.FloorToInt(bounds.Width); label.height = Mathf.CeilToInt(bounds.Height); }
     private static void Place(NativeActionButton button, JournalRect bounds) => button.Place(bounds.X, bounds.Top, bounds.Width, bounds.Height);
@@ -323,6 +329,7 @@ internal sealed class JournalGUI : BaseGameGUI
         while (_pool.Count < visible.Length)
         {
             var time = Label(_viewport, "", 11); time.rawPivot = UIWidget.Pivot.TopRight; time.alignment = NGUIText.Alignment.Right;
+            time.overflowMethod = UILabel.Overflow.ClampContent; time.maxLineCount = 1;
             time.color = Color.Lerp(time.color, Color.gray, 0.4f);
             _pool.Add((time, Label(_viewport, "", 11)));
         }
