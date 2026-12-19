@@ -42,6 +42,20 @@ internal sealed class NativeUiPrototypeCatalog
             throw new InvalidOperationException("Native UI title prototypes missing: expected Options menu/header and back/header label with band and both native window frames.");
     }
 
+    internal static (UIButton Button, UIBasicSprite Background) FindDialogButton(DialogGUI dialog)
+    {
+        foreach (var dialogButton in dialog.GetComponentsInChildren<DialogButtonGUI>(true))
+        foreach (var button in dialogButton.GetComponentsInChildren<UIButton>(true))
+        {
+            var background = button.tweenTarget?.GetComponent<UIBasicSprite>() ??
+                button.GetComponentInChildren<UIBasicSprite>(true);
+            if (background != null)
+                return (button, background);
+        }
+
+        throw new InvalidOperationException("No native DialogButtonGUI background and UIButton prototype found.");
+    }
+
     public static GameObject Clone(GameObject source, Transform parent, string name, bool preserveNativeTransform = false)
     {
         if (parent.gameObject.activeInHierarchy)

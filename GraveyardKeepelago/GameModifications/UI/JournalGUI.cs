@@ -9,6 +9,12 @@ namespace GraveyardKeepelago.GameModifications.UI;
 
 internal sealed class JournalGUI : BaseGameGUI
 {
+    private static readonly (JournalFilter Filter, string Caption)[] Filters =
+    {
+        (JournalFilter.All, "All"), (JournalFilter.Items, "My Items"),
+        (JournalFilter.Chat, "Chat"), (JournalFilter.System, "System"),
+    };
+    private static readonly Color SelectedFilterColor = new(1f, 0.84f, 0.48f);
     private JournalHistory _history;
     private Func<JournalComposer> _createComposer;
     private JournalComposer _composer;
@@ -22,10 +28,11 @@ internal sealed class JournalGUI : BaseGameGUI
     private readonly Dictionary<JournalEntry, float> _heights = new();
     private Transform _viewport, _staging;
     private UIPanel _clip;
-    private UIWidget _background;
+    private NativeJournalPanels _panels;
     private UILabel _measure, _status, _empty;
     private NativeTextInput _input;
-    private NativeActionButton _send, _filter, _otherItems, _latest;
+    private readonly NativeActionButton[] _filters = new NativeActionButton[Filters.Length];
+    private NativeActionButton _send, _otherItems, _latest;
     private JournalCompletionPopup _popup;
     private object _popupToken;
     private int _completionFrame = -1;
@@ -54,11 +61,7 @@ internal sealed class JournalGUI : BaseGameGUI
         panel.depth = GUIElements.me.map.GetComponentInChildren<UIScrollView>(true).panel.depth + 1;
         _staging = new GameObject("Journal staging") { layer = gameObject.layer }.transform;
         _staging.SetParent(transform, false); _staging.gameObject.SetActive(false);
-        var nativeBack = GUIElements.me.inventory.transform.Find("dark back")?.GetComponent<UIWidget>();
-        if (nativeBack == null) throw new InvalidOperationException("Native character background is missing.");
-        _background = NativeUiPrototypeCatalog.Clone(nativeBack.gameObject, transform, "Journal native background").GetComponent<UIWidget>();
-        foreach (var collider in _background.GetComponentsInChildren<Collider2D>(true)) collider.enabled = false;
-        _background.rawPivot = UIWidget.Pivot.Center; _background.transform.localScale = Vector3.one; _background.depth = 0;
+        _panels = new NativeJournalPanels(transform, panel.depth);
         _measure = Label(transform, "", 10); _measure.gameObject.SetActive(false);
         var view = new GameObject("Journal history") { layer = gameObject.layer }; view.transform.SetParent(transform, false);
         _viewport = view.transform; _clip = view.AddComponent<UIPanel>(); _clip.depth = panel.depth + 1;
@@ -75,10 +78,14 @@ internal sealed class JournalGUI : BaseGameGUI
         _input.Input.characterLimit = JournalComposer.Limit; _input.Input.selectAllTextOnFocus = false;
         UIEventListener.Get(_input.GameObject).onKey = (_, key) => { if (key == KeyCode.Escape || key == KeyCode.Tab) _editFrame = Time.frameCount; };
         _input.GameObject.AddComponent<JournalHistoryInput>();
-        _send = Button("Send", () => { if (!Current()) return; _composer.Draft = _input.Value; _composer.Send(); _input.Value = _composer.Draft; RefreshControls(); });
-        _filter = Button("Filter: All", () => { if (!Current()) return; _scroll.NextFilter(); Rebuild(); });
+        for (var index = 0; index < Filters.Length; index++)
+        {
+            var (filter, caption) = Filters[index];
+            _filters[index] = Button(caption, () => { if (!Current()) return; _scroll.SelectFilter(filter); Rebuild(); });
+        }
         _otherItems = Button("Other items: off", () => { if (!Current()) return; _scroll.ToggleOtherItems(); Rebuild(); });
         _latest = Button("Latest", () => { if (!Current()) return; _scroll.Latest(); DrawRows(); });
+        _send = Button("Send", () => { if (!Current()) return; _composer.Draft = _input.Value; _composer.Send(); _input.Value = _composer.Draft; RefreshControls(); });
         var inputNav = _input.GameObject.AddComponent<UIKeyNavigation>(); inputNav.constraint = UIKeyNavigation.Constraint.Explicit;
         var controls = GetComponentsInChildren<UIKeyNavigation>(true);
         for (var index = 0; index < controls.Length; index++) controls[index].onTab = controls[(index + 1) % controls.Length].gameObject;
@@ -123,8 +130,7 @@ internal sealed class JournalGUI : BaseGameGUI
         _measure.text = "00:00"; _measure.overflowMethod = UILabel.Overflow.ResizeFreely;
         var timeWidth = _measure.printedSize.x;
         _layout = new JournalScrollLayout(width, height, _measure.fontSize, timeWidth);
-        _background.width = Mathf.RoundToInt(width); _background.height = Mathf.RoundToInt(height);
-        _background.transform.localPosition = Vector3.zero;
+        _panels.Place(width, height, _layout.FooterDividerY);
         _measure.width = Mathf.FloorToInt(_layout.BodyWidth); _measure.overflowMethod = UILabel.Overflow.ResizeHeight;
         _viewport.localPosition = new Vector3(_layout.History.CenterX, _layout.History.CenterY, 0);
         _clip.baseClipRegion = new Vector4(0, 0, _layout.History.Width, _layout.History.Height);
@@ -132,7 +138,9 @@ internal sealed class JournalGUI : BaseGameGUI
         Place(_empty, new JournalRect(-_layout.History.Width / 2, _layout.History.Height / 2, _layout.History.Width, _layout.Line));
         Place(_status, _layout.Status); Place(_help, _layout.Help);
         _input.Place(_layout.Input.X, _layout.Input.Top, _layout.Input.Width, _layout.Input.Height);
-        Place(_send, _layout.Send); Place(_filter, _layout.Filter); Place(_latest, _layout.Latest);
+        Place(_send, _layout.Send); Place(_latest, _layout.Latest);
+        for (var index = 0; index < _filters.Length; index++)
+            Place(_filters[index], _layout.Filters[index]);
         Place(_otherItems, _layout.OtherItems);
         PlaceScrollbar(); _heights.Clear();
         RebuildPopup();
@@ -236,7 +244,9 @@ internal sealed class JournalGUI : BaseGameGUI
         if (_composer.CanEdit) _completion.Update(_composer.Completion, _input.Value, selection.Cursor, selection.Start, selection.End); else _completion.Clear();
         if (_completion.CanShow && (_input.Input.isSelected || _popup.ContainsPointer)) _popup.Show(_completion.Suggestions, _completion.Selection);
         else _popup.Hide();
-        _filter.SetText("Filter: " + _scroll.Filter); _latest.SetEnabled(!_scroll.AtLatest);
+        for (var index = 0; index < _filters.Length; index++)
+            _filters[index].SetTextColor(_scroll.Filter == Filters[index].Filter ? SelectedFilterColor : _prototypes.RegularText.color);
+        _latest.SetEnabled(!_scroll.AtLatest);
         _otherItems.SetText("Other items: " + (_scroll.IncludeOtherItems ? "on" : "off"));
         _status.text = _scroll.AnchorExpired ? "Earlier entry left history; showing oldest available." : _composer.Status;
         _help.text = for_gamepad ? "Up/Down: scroll · Left/Right: actions · " + GameKeyTip.GetIcon(GameKey.Option1) + " Message · " + GameKeyTip.GetIcon(GameKey.Option2) + " Latest" :

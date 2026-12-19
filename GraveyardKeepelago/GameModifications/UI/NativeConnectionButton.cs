@@ -20,12 +20,8 @@ internal sealed class NativeConnectionButton : IDisposable
 
     public NativeConnectionButton(MainMenuGUI menu, DialogGUI dialog, Action clicked)
     {
-        var prototypes = dialog.GetComponentsInChildren<DialogButtonGUI>(true)
-            .SelectMany(d => d.GetComponentsInChildren<UIButton>(true));
-        _prototype = prototypes.FirstOrDefault(b => FindBackground(b) != null);
-        if (_prototype == null)
-            throw new InvalidOperationException("No native DialogButtonGUI background and UIButton prototype found.");
-        var source = FindBackground(_prototype);
+        var (prototype, source) = NativeUiPrototypeCatalog.FindDialogButton(dialog);
+        _prototype = prototype;
         var panel = menu.GetComponentInParent<UIPanel>();
         if (panel == null)
             throw new InvalidOperationException("Main menu has no native UI panel.");
@@ -86,9 +82,6 @@ internal sealed class NativeConnectionButton : IDisposable
         anchor.pixelOffset = new Vector2(-30, -30); // 10 native units outside the 40-unit button.
         anchor.runOnlyOnce = false;
     }
-
-    private static UIBasicSprite FindBackground(UIButton button) =>
-        button.tweenTarget?.GetComponent<UIBasicSprite>() ?? button.GetComponentInChildren<UIBasicSprite>(true);
 
     public void SetVisible(bool visible)
     {

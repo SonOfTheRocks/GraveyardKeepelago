@@ -29,11 +29,11 @@ public sealed class JournalDayGroupTests
         var third = Entry("2026-12-08T11:00:00Z"); var view = new JournalScrollView(TimeZoneInfo.Utc);
         Refresh(view, first, second, third);
         Assert.Equal(new[] { "08.12.2026", "09.12.2026", "08.12.2026" }, Captions(view));
-        view.NextFilter(); Refresh(view, first, second, third);
+        view.SelectFilter(JournalFilter.Chat); Refresh(view, first, second, third);
         Assert.Equal(new[] { "08.12.2026" }, Captions(view));
         Assert.Equal(new[] { first, third }, view.Rows.Where(row => !row.IsDayHeader).Select(row => row.Entry));
-        view.NextFilter(); Refresh(view, first, second, third); Assert.Equal(new[] { "09.12.2026" }, Captions(view));
-        view.NextFilter(); Refresh(view, first, second, third); Assert.Empty(view.Rows);
+        view.SelectFilter(JournalFilter.Items); Refresh(view, first, second, third); Assert.Equal(new[] { "09.12.2026" }, Captions(view));
+        view.SelectFilter(JournalFilter.System); Refresh(view, first, second, third); Assert.Empty(view.Rows);
     }
 
     [Fact]
