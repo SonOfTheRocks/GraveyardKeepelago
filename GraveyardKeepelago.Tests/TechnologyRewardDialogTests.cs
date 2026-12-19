@@ -9,7 +9,11 @@ public sealed class TechnologyRewardDialogTests
 {
     private const string Book = "Simple and Tasty - Unlock 1";
     private const string Quest = "Tutorial - Enter Morgue with Corpse";
-    private static readonly Dictionary<string, long> Active = new() { [Book] = 30, [Quest] = 40, ["Hardspares - Unlock 1"] = 50 };
+    private static readonly Dictionary<string, long> Active = new()
+    {
+        [Book] = 30, [Quest] = 40, ["Hardspares - Unlock 1"] = 50,
+        ["Important Parts - Unlock 1"] = 60, ["Important Parts - Unlock 2"] = 61, ["Important Parts - Unlock 3"] = 62,
+    };
     private static IReadOnlyDictionary<long, RewardPlacement> Results(string recipient = "René") =>
         Active.Values.ToDictionary(id => id, id => new RewardPlacement { Item = "Crème " + id, Recipient = recipient, Game = "Other Game" });
     private static TechnologyRewardPreviews Feed(Func<long[], Task<IReadOnlyDictionary<long, RewardPlacement>>>? fetch = null) =>
@@ -31,6 +35,7 @@ public sealed class TechnologyRewardDialogTests
         var dialog = new TechnologyRewardDialog();
         dialog.Open(feed, book ? "2min" : "First slice", book ? "recipe_2min" : null!, forced, reveal, pseudotech, sharedGrant);
         Assert.Equal(forced && !reveal && !pseudotech && !sharedGrant, dialog.IsTracked);
+        Assert.Equal(dialog.IsTracked, dialog.ShowRewardHeading);
         if (dialog.IsTracked)
             Assert.Equal(book ? Book : Quest, Assert.Single(dialog.Rows(feed)).Description);
         else
@@ -78,6 +83,41 @@ public sealed class TechnologyRewardDialogTests
         Assert.Equal("Crème 40", Assert.Single(dialog.Rows(feed)).Name);
         Assert.False(feed.Update(2));
         Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void ResearchConfirmationShowsTheThreeApRewardsWhenPlacementsArrive()
+    {
+        var result = new TaskCompletionSource<IReadOnlyDictionary<long, RewardPlacement>>();
+        var feed = Feed(_ => result.Task);
+        var dialog = new TechnologyRewardDialog();
+
+        dialog.Open(feed, "Important parts", null!, false, false, false, false);
+        Assert.True(dialog.IsTracked);
+        Assert.False(dialog.ShowRewardHeading);
+        Assert.All(dialog.Rows(feed), row => Assert.Equal("Archipelago …", row.Name));
+        Assert.Equal(3, dialog.Rows(feed).Count);
+
+        Assert.False(feed.Update(0));
+        result.SetResult(Results());
+        Assert.True(feed.Update(1));
+        Assert.Equal(["Crème 60", "Crème 61", "Crème 62"], dialog.Rows(feed).Select(row => row.Name));
+    }
+
+    [Theory]
+    [InlineData("Important parts", false, false, false, true)]
+    [InlineData("Important parts", true, false, false, false)]
+    [InlineData("Important parts", false, true, false, false)]
+    [InlineData("Important parts", false, false, true, false)]
+    [InlineData("Softspares", false, false, false, false)]
+    [InlineData("2min", false, false, false, false)]
+    [InlineData("First slice", false, false, false, false)]
+    public void ResearchConfirmationRequiresActivePurchasableTechnology(
+        string technology, bool reveal, bool pseudotech, bool sharedGrant, bool expected)
+    {
+        var dialog = new TechnologyRewardDialog();
+        dialog.Open(Feed(), technology, null!, false, reveal, pseudotech, sharedGrant);
+        Assert.Equal(expected, dialog.IsTracked);
     }
 
     [Fact]

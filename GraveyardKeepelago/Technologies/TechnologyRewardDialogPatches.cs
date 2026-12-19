@@ -60,8 +60,11 @@ internal static class TechnologyRewardDialogView
         for (var index = 0; index < rows.Count; index++)
             rows[index].Draw(index < data.Count ? RewardPreviewIcons.Data(
                 data[index].Name, data[index].Description, data[index].Placement, current) : null);
-        dialog.label_header.text = TechnologyRewardDialog.Title;
-        dialog.subheader.text = TechnologyRewardDialog.Subtitle;
+        if (context.ShowRewardHeading)
+        {
+            dialog.label_header.text = TechnologyRewardDialog.Title;
+            dialog.subheader.text = TechnologyRewardDialog.Subtitle;
+        }
         dialog.table.Reposition();
         Traverse.Create(dialog).Method("UpdatePixelPerfect").GetValue();
         dialog.UpdateAllAnchors();

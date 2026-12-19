@@ -14,6 +14,7 @@ internal sealed class TechnologyRewardDialog
     private bool _rendered;
     private string[] _locations = Array.Empty<string>();
     internal bool IsTracked => _feed != null;
+    internal bool ShowRewardHeading { get; private set; }
     internal bool NeedsRefresh(TechnologyRewardPreviews current) => IsTracked &&
         (!_rendered || !ReferenceEquals(_renderedFeed, current));
     internal void MarkRendered(TechnologyRewardPreviews current) { _renderedFeed = current; _rendered = true; }
@@ -24,6 +25,7 @@ internal sealed class TechnologyRewardDialog
         Clear();
         if (feed?.IsRewardDialog(technology, usedBook, forced, reveal, pseudotech, sharedGrant) != true) return;
         _feed = feed;
+        ShowRewardHeading = forced;
         _locations = feed.Locations(technology).ToArray();
     }
 
@@ -42,6 +44,7 @@ internal sealed class TechnologyRewardDialog
     {
         _feed = _renderedFeed = null;
         _rendered = false;
+        ShowRewardHeading = false;
         _locations = Array.Empty<string>();
     }
 }
