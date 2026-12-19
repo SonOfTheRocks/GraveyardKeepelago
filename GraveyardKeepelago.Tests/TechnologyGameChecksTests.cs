@@ -164,19 +164,59 @@ public sealed class TechnologyGameChecksTests
         Assert.True(withSouls.ShouldSuppressScriptCraft("unlock_totems", "souls_builddesk::soul_totem_souls"));
     }
 
-    private static (TechnologyGameChecks Checks, List<long[]> Sent) BindOnline(IReadOnlyDictionary<string, long> active)
+    [Theory]
+    [InlineData(true, false, true, true, true)]
+    [InlineData(true, false, false, true, false)]
+    [InlineData(false, false, true, true, false)]
+    [InlineData(true, true, true, true, false)]
+    [InlineData(true, false, true, false, false)]
+    public void MappedBlueprintRevealResumesTheQuestWithoutSendingAnotherCheck(
+        bool pseudotech, bool applyingItem, bool activeLocation, bool boundSave, bool skip)
+    {
+        var name = ClientContractLoader.LoadDefault().Locations["LOCATION_DONKEY_MEET"].Name;
+        var active = new Dictionary<string, long>();
+        if (activeLocation) active[name] = 6;
+        var (checks, sent) = BindOnline(active, enabledItems: []);
+        var resumes = 0;
+
+        Assert.Equal(skip, TechnologyRewardDialogPatch.TrySkipCraftReveal(
+            ["keeper_room_builddesk:p:keeper_room_picture_7"], pseudotech, applyingItem,
+            boundSave ? checks : null!, () => resumes++));
+        Assert.Equal(skip ? 1 : 0, resumes);
+        Assert.Empty(sent);
+    }
+
+    [Fact]
+    public void CraftRevealUsesEnabledApGrantsOutsideTechnologyScripts()
+    {
+        var catalog = TechnologyCatalog.LoadDefault();
+        var contract = ClientContractLoader.LoadDefault();
+        var service = new LocationTriggerService(Mock.Of<ILocationChecker>(), new LocationTriggerRegistry(contract, [], catalog));
+        var dlcs = new DLCManager(Mock.Of<ILogger>(), []);
+        var checks = new TechnologyGameChecks(service, catalog,
+            contract.Items.Values.Where(item => dlcs.IsContentEnabled(item.DLC)), []);
+        var resumes = 0;
+
+        Assert.True(TechnologyRewardDialogPatch.TrySkipCraftReveal(
+            ["vanilla_craft", "@ex:mf_preparation_1:flesh"], true, false, checks, () => resumes++));
+        Assert.False(TechnologyRewardDialogPatch.TrySkipCraftReveal(
+            ["vanilla_craft", "souls_builddesk::soul_totem_souls"], true, false, checks, () => resumes++));
+        Assert.Equal(1, resumes);
+    }
+
+    private static (TechnologyGameChecks Checks, List<long[]> Sent) BindOnline(IReadOnlyDictionary<string, long> active, IEnumerable<ClientContractItem>? enabledItems = null)
     {
         var recorder = SaveBoundLocationChecks.Bind(new List<string>(), Identity, active, newSave: true);
         var sent = new List<long[]>();
         recorder.Connect(Identity, sent.Add);
-        return (Create(recorder, active.Keys), sent);
+        return (Create(recorder, active.Keys, enabledItems), sent);
     }
 
-    private static TechnologyGameChecks Create(ILocationChecker checker, IEnumerable<string> active)
+    private static TechnologyGameChecks Create(ILocationChecker checker, IEnumerable<string> active, IEnumerable<ClientContractItem>? enabledItems = null)
     {
         var contract = ClientContractLoader.LoadDefault();
         var catalog = TechnologyCatalog.LoadDefault();
         var service = new LocationTriggerService(checker, new LocationTriggerRegistry(contract, active, catalog));
-        return new TechnologyGameChecks(service, catalog, contract.Items.Values, ["tech_alchemy_begins", "unlock_totems"]);
+        return new TechnologyGameChecks(service, catalog, enabledItems ?? contract.Items.Values, ["tech_alchemy_begins", "unlock_totems"]);
     }
 }

@@ -9,18 +9,34 @@ namespace GraveyardKeepelago.Technologies;
     typeof(TechDefinition), typeof(GJCommons.VoidDelegate), typeof(bool), typeof(bool), typeof(bool), typeof(bool))]
 internal static class TechnologyRewardDialogPatch
 {
-    private static void Prefix(TechUnlockDialogGUI __instance, TechDefinition tech,
+    private static bool Prefix(TechUnlockDialogGUI __instance, TechDefinition tech, GJCommons.VoidDelegate on_hide,
         bool forced_unlock, bool reveal_tech, bool pseudotech)
     {
-        if (!ReferenceEquals(__instance, GUIElements.me?.tech_dialog)) return;
+        if (!ReferenceEquals(__instance, GUIElements.me?.tech_dialog)) return true;
         var save = MainGame.me?.save;
-        Plugin.Instance?.RewardDialog.Open(TechnologyTreePreviewObjects.Current, tech?.id,
+        var plugin = Plugin.Instance;
+        if (TrySkipCraftReveal(tech?.crafts, pseudotech, ItemProcessor.IsApplyingItem, plugin?.GetTechnologyChecks(save), on_hide))
+            return false;
+
+        plugin?.RewardDialog.Open(TechnologyTreePreviewObjects.Current, tech?.id,
             RecipeBookUseCheckPatch.GetUsedItem(save), forced_unlock, reveal_tech, pseudotech, ItemProcessor.IsApplyingItem);
+        return true;
     }
 
-    private static void Postfix(TechUnlockDialogGUI __instance)
+    internal static bool TrySkipCraftReveal(IReadOnlyCollection<string> craftIDs, bool pseudotech, bool applyingItem,
+        TechnologyGameChecks checks, GJCommons.VoidDelegate continueQuest)
     {
-        if (ReferenceEquals(__instance, GUIElements.me?.tech_dialog) && __instance.is_shown)
+        if (!pseudotech || applyingItem || checks?.ShouldSuppressCraftReveal(craftIDs) != true)
+            return false;
+
+        // The reveal node already applied its world effects. Continue the flow as if OK was pressed.
+        continueQuest?.Invoke();
+        return true;
+    }
+
+    private static void Postfix(TechUnlockDialogGUI __instance, bool __runOriginal)
+    {
+        if (__runOriginal && ReferenceEquals(__instance, GUIElements.me?.tech_dialog) && __instance.is_shown)
             Plugin.Instance?.RefreshRewardDialog(__instance, TechnologyTreePreviewObjects.Current);
     }
 }

@@ -69,7 +69,12 @@ internal sealed class TechnologyGameChecks
     }
 
     public bool ShouldSuppressScriptCraft(string graph, string craftID)
-        => _scripts.Contains(graph) && _crafts.Contains(Canonical(craftID));
+        => _scripts.Contains(graph) && ControlsCraft(craftID);
+
+    internal bool ShouldSuppressCraftReveal(IReadOnlyCollection<string> craftIDs)
+        => craftIDs != null && (_locations.ShouldSuppressCraftReveal(craftIDs) || craftIDs.Any(ControlsCraft));
+
+    private bool ControlsCraft(string craftID) => _crafts.Contains(Canonical(craftID));
 
     public void Complete(string technologyID, ICollection<string> researched, Action applyWorldEffects)
     {
