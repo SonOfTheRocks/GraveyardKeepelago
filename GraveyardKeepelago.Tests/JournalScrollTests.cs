@@ -129,6 +129,34 @@ public sealed class JournalScrollTests
     }
 
     [Fact]
+    public void TimeColumnFitsEveryClockTimeWithProportionalDigitsAndKerning()
+    {
+        const float spacing = 0.75f;
+        static float GlyphWidth(int glyph, int previous)
+        {
+            var width = glyph switch { '0' => 4f, '3' => 8.5f, '5' => 7.5f, ':' => 2.5f, _ => 6f };
+            return (previous, glyph) switch
+            {
+                ('2', '3') => width + 0.75f,
+                ('3', ':') => width + 0.5f,
+                (':', '5') => width + 1.25f,
+                _ => width,
+            };
+        }
+
+        static float RequiredWidth(string time) => time.Select((glyph, index) =>
+            GlyphWidth(glyph, index == 0 ? 0 : time[index - 1]) + spacing).Sum();
+
+        var widest = Enumerable.Range(0, 24 * 60)
+            .Max(minute => RequiredWidth(new DateTime(2000, 1, 1).AddMinutes(minute)
+                .ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)));
+        var width = JournalScrollLayout.MeasureTimeWidth(GlyphWidth, spacing);
+
+        Assert.True(widest > RequiredWidth("00:00"));
+        Assert.Equal(MathF.Ceiling(widest), width);
+    }
+
+    [Fact]
     public void SmallViewportFitsAsAUnitWithoutOverlappingControls()
     {
         var factor = JournalScrollLayout.FitScale(600, 300, 24);
