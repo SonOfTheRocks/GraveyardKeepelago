@@ -6,6 +6,39 @@ namespace GraveyardKeepelago.Tests;
 
 public class ConnectionLoggerTests
 {
+    [Theory]
+    [InlineData("The server refused slot PrivateKeeper with password secret", "The server refused slot [redacted] with password [redacted]")]
+    [InlineData("Connection to private.example timed out", "Connection to [redacted] timed out")]
+    [InlineData("The server refused [redacted]", "The server refused [redacted]")]
+    [InlineData(null, null)]
+    public void MenuFailureUsesReadableFallbackForMaskedOrMissingDetails(string? message, string? diagnostic)
+    {
+        var target = new Mock<ILogger>();
+        var logger = new ConnectionLogger(target.Object);
+        logger.Protect(new ConnectionSettings("private.example", 38281, "PrivateKeeper", "secret", false));
+
+        Assert.Equal("Connection failed. Check the server address, slot name, and room password, then try again.",
+            logger.ReportMenuFailure(message));
+
+        if (diagnostic is not null)
+            target.Verify(log => log.LogError(diagnostic), Times.Once);
+        target.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void MenuFailureKeepsDetailsThatCanBeDisplayedSafely()
+    {
+        var target = new Mock<ILogger>();
+        var logger = new ConnectionLogger(target.Object);
+        logger.Protect(new ConnectionSettings("private.example", 38281, "PrivateKeeper", "secret", false));
+        const string message = "The room password is incorrect.";
+
+        Assert.Equal(message, logger.ReportMenuFailure(message));
+
+        target.Verify(log => log.LogError(message), Times.Once);
+        target.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public void CredentialsAreRedactedAtEveryLogLevelIncludingEarlierConnections()
     {

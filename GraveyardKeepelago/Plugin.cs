@@ -428,8 +428,7 @@ namespace GraveyardKeepelago
                 {
                     _archipelago.DisconnectPermanently();
                     APConnectionInfo = null;
-                    message = _connectionLogger.Redact(result.Message);
-                    _logger.LogError(message);
+                    message = _connectionLogger.ReportMenuFailure(result.Message);
                     return false;
                 }
                 _manualConnection.ConnectedFromMenu();
