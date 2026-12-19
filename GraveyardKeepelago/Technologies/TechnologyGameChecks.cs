@@ -48,7 +48,8 @@ internal sealed class TechnologyGameChecks
             if (!_locations.HasTechnologyResearch(technologyID))
                 return false;
 
-            if (purchased && _catalog.Definitions[technologyID].RecipeItem == null)
+            var definition = _catalog.Definitions[technologyID];
+            if (definition.QuestUnlock || (purchased && definition.RecipeItem == null))
                 _locations.HandleTechnologyResearch(technologyID);
         }
 

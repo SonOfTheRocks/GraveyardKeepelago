@@ -54,7 +54,7 @@ internal sealed class TechnologyRewardPreviews
             return false;
 
         var definition = _catalog.Definitions[technology];
-        var questUnlock = definition.QuestReward != null;
+        var questUnlock = definition.QuestReward != null || definition.QuestUnlock;
         return forced
             ? questUnlock || definition.RecipeItem != null && definition.RecipeItem == usedBook
             : !questUnlock && definition.RecipeItem == null;

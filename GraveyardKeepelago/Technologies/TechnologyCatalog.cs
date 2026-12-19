@@ -15,6 +15,7 @@ public sealed class TechnologyDefinition
     [JsonProperty("parents")] public string[] Parents { get; set; } = Array.Empty<string>();
     [JsonProperty("recipe_item")] public string RecipeItem { get; set; }
     [JsonProperty("quest_reward")] public string QuestReward { get; set; }
+    [JsonProperty("quest_unlock")] public bool QuestUnlock { get; set; }
 }
 
 public sealed class TechnologyCatalog
@@ -24,12 +25,15 @@ public sealed class TechnologyCatalog
     {
         if (definitions == null || definitions.Count == 0 || definitions.Any(entry =>
                 string.IsNullOrEmpty(entry.Key) || entry.Value == null || entry.Value.Locations == null ||
-                entry.Value.Locations.Length != (entry.Value.QuestReward != null ? 0 : entry.Value.RecipeItem != null ? 1 : 3) ||
+                (entry.Value.QuestUnlock
+                    ? entry.Value.Locations.Length is not (1 or 3)
+                    : entry.Value.Locations.Length != (entry.Value.QuestReward != null ? 0 : entry.Value.RecipeItem != null ? 1 : 3)) ||
                 entry.Value.Locations.Any(string.IsNullOrWhiteSpace) ||
                 entry.Value.Locations.Distinct().Count() != entry.Value.Locations.Length ||
                 entry.Value.RecipeItem != null && string.IsNullOrWhiteSpace(entry.Value.RecipeItem) ||
                 entry.Value.QuestReward != null && string.IsNullOrWhiteSpace(entry.Value.QuestReward) ||
                 entry.Value.RecipeItem != null && entry.Value.QuestReward != null ||
+                entry.Value.QuestUnlock && (entry.Value.RecipeItem != null || entry.Value.QuestReward != null) ||
                 entry.Value.Parents == null || entry.Value.Parents.Any(parent => parent == entry.Key || !definitions.ContainsKey(parent))) ||
             definitions.Values.SelectMany(definition => definition.Locations).Distinct().Count() !=
                 definitions.Values.Sum(definition => definition.Locations.Length))
