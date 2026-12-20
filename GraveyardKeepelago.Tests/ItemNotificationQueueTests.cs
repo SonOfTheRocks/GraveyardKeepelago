@@ -53,14 +53,13 @@ public sealed class ItemNotificationQueueTests
     }
 
     [Fact]
-    public void LargeInitialBatchKeepsTheMostRecentPendingMessages()
+    public void LargeInitialBatchKeepsAllPendingMessagesInReceiptOrder()
     {
         var queue = new ItemNotificationQueue();
         for (var i = 0; i < 1000; i++) queue.Enqueue("Item " + i);
-        Assert.Equal(ItemNotificationQueue.PendingLimit, queue.PendingCount);
+        Assert.Equal(1000, queue.PendingCount);
         queue.Update(0, true);
-        Assert.Equal("You received:\nItem " + (1000 - ItemNotificationQueue.PendingLimit),
-            Assert.Single(queue.Visible).Text);
+        Assert.Equal("You received:\nItem 0", Assert.Single(queue.Visible).Text);
     }
 
     [Fact]

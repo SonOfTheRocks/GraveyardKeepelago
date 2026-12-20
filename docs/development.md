@@ -450,6 +450,11 @@ and are not exercised by these tests.
 
 ## Received-item HUD
 
+Confirmed item receipts appear in a separate native UI panel so dialogue and
+cinematic HUD transitions leave the list visible. The grant still waits for
+the game to be ready to apply it. Receipts stay queued in order for the bound
+save, and a temporary UI failure triggers another display attempt.
+
 Existing HUD messages follow their own receipt identity across pooled labels as
 the stack changes. Position tracking and the exponential factor
 1 - exp(-12 * max(0, elapsed)) come from PR #2's ItemNotificationHud.Draw, extracted

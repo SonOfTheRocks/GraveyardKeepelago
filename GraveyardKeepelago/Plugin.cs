@@ -52,7 +52,7 @@ namespace GraveyardKeepelago
         private bool _gameLogicPatched;
         private bool _hasStartedThisSave;
         private ItemNotificationHud _itemNotificationHud;
-        private bool _itemNotificationHudFailed;
+        private float _itemNotificationRetryAfter;
         private readonly ConnectionLossNotifications _connectionNotifications = new();
         private TechnologyRewardPreviews _treePreviewFeed;
         private JournalWindow _journalWindow;
@@ -213,15 +213,19 @@ namespace GraveyardKeepelago
             var boundSave = IsInGame && _manualConnection.IsCurrentSave(save) && _archipelago?.IsSaveBound(save) == true
                 ? save : null;
             _connectionNotifications.Observe(boundSave, _archipelago?.IsConnected == true);
-            var manager = _archipelago?.ReceivedItems;
-            var itemsCurrent = boundSave != null && manager != null && _archipelago.IsCurrentItemSave(_archipelago.ItemPackets, manager);
-            if (!itemsCurrent) manager?.Notifications.Clear();
-            // Same priority as PR #2: connection notices can render without a live item session.
+            var receipts = boundSave != null ? _archipelago.ReceivedItems?.Notifications : null;
             var notices = _connectionNotifications.Queue;
-            var feed = notices.PendingCount > 0 || notices.Visible.Count > 0 ? notices : itemsCurrent ? manager.Notifications : null;
-            var canShow = IsGameReadyForTraps() && GUIElements.me.hud != null &&
-                GUIElements.me.hud.gameObject.activeInHierarchy;
-            if (feed == null || !canShow || _itemNotificationHudFailed) { _itemNotificationHud?.Hide(); return; }
+            var feed = notices.PendingCount > 0 || notices.Visible.Count > 0 ? notices : receipts;
+            var gui = GUIElements.me;
+            var canShow = MainGame.game_started && !LoadingGUI.is_shown && !GUIElements.gui_is_initializing &&
+                gui != null && gui.gameObject.activeInHierarchy && gui.hud?.day_label != null &&
+                gui.main_menu?.is_shown != true;
+            if (feed == null || feed.PendingCount == 0 && feed.Visible.Count == 0 ||
+                !canShow || Time.unscaledTime < _itemNotificationRetryAfter)
+            {
+                _itemNotificationHud?.Hide();
+                return;
+            }
             try
             {
                 if (_itemNotificationHud?.IsCurrent != true)
@@ -229,14 +233,15 @@ namespace GraveyardKeepelago
                     _itemNotificationHud?.Dispose();
                     _itemNotificationHud = new ItemNotificationHud();
                 }
-                feed.Update(Time.unscaledDeltaTime, true);
                 _itemNotificationHud.Draw(feed.Visible, Time.unscaledDeltaTime);
+                feed.Update(Time.unscaledDeltaTime, true);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                _itemNotificationHudFailed = true;
-                _itemNotificationHud?.Hide();
-                _logger.LogWarning("AP receipt HUD unavailable for this save. Item delivery continues normally.");
+                _itemNotificationHud?.Dispose();
+                _itemNotificationHud = null;
+                _itemNotificationRetryAfter = Time.unscaledTime + 5f;
+                _logger.LogWarning($"AP receipt HUD unavailable. Retrying: {ex.Message}");
             }
         }
 
@@ -540,7 +545,7 @@ namespace GraveyardKeepelago
             RewardDialog.Clear();
             _itemNotificationHud?.Dispose();
             _itemNotificationHud = null;
-            _itemNotificationHudFailed = false;
+            _itemNotificationRetryAfter = 0;
             _connectionNotifications.Clear();
             _manualConnection.LeaveSave();
             _hasStartedThisSave = false;

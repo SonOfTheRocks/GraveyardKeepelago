@@ -7,7 +7,6 @@ namespace GraveyardKeepelago.Items.Notifications;
 internal sealed class ItemNotificationQueue
 {
     internal const int Capacity = 4;
-    internal const int PendingLimit = 128;
     internal const float Lifetime = 11f;
     private readonly Queue<ItemNotification> _pending = new();
     private readonly List<VisibleReceipt> _visible = new();
@@ -24,11 +23,7 @@ internal sealed class ItemNotificationQueue
     }
 
     internal void Enqueue(string name) => Enqueue(new ItemNotification(name));
-    internal void Enqueue(ItemNotification notification)
-    {
-        if (_pending.Count == PendingLimit) _pending.Dequeue();
-        _pending.Enqueue(notification);
-    }
+    internal void Enqueue(ItemNotification notification) => _pending.Enqueue(notification);
 
     internal void Update(float elapsed, bool canShow)
     {

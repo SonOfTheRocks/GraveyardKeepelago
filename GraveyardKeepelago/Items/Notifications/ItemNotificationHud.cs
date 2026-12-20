@@ -13,21 +13,24 @@ internal sealed class ItemNotificationHud : IDisposable
     private readonly UILabel[] _labels = new UILabel[ItemNotificationQueue.Capacity];
     private readonly ItemNotificationMotion _motion = new();
     private readonly float[] _targets = new float[ItemNotificationQueue.Capacity];
-    internal bool IsCurrent => _root != null && _root.transform.parent == GUIElements.me?.hud?.transform;
+    internal bool IsCurrent => _root != null && _root.transform.parent == GUIElements.me?.transform;
 
     internal ItemNotificationHud()
     {
-        var hud = GUIElements.me.hud;
+        var gui = GUIElements.me;
+        var hud = gui.hud;
         _root = new GameObject("AP received items");
         _root.SetActive(false);
-        _root.layer = hud.gameObject.layer;
-        _root.transform.SetParent(hud.transform, false);
-        var source = hud.day_label;
-        var scale = source.transform.lossyScale;
-        var parent = hud.transform.lossyScale;
-        _nativeScale = new Vector3(scale.x / parent.x, scale.y / parent.y, 1);
         try
         {
+            _root.layer = hud.gameObject.layer;
+            // Cinematics can fade or deactivate the native HUD and its children.
+            _root.transform.SetParent(gui.transform, false);
+            _root.AddComponent<UIPanel>().depth = hud.panel.depth + 1;
+            var source = hud.day_label;
+            var scale = source.transform.lossyScale;
+            var parent = gui.transform.lossyScale;
+            _nativeScale = new Vector3(scale.x / parent.x, scale.y / parent.y, 1);
             for (var i = 0; i < _labels.Length; i++)
             {
                 var go = NativeUiPrototypeCatalog.Clone(source.gameObject, _root.transform, "AP receipt " + i);
