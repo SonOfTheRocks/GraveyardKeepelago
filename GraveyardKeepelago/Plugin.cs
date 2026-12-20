@@ -108,6 +108,10 @@ namespace GraveyardKeepelago
                     new JournalPreferences(Config));
                 // Bind at graph startup, including graphs started before slot initialization.
                 _saveChecksHarmony = new Harmony($"{PluginInfo.PLUGIN_GUID}.SaveChecks");
+                _saveChecksHarmony.CreateClassProcessor(typeof(JournalTypingPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(JournalCompletionKeyPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(JournalCompletionEventPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(JournalHistoryInputPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(QuestFlowPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(ExistingSaveStartupPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(NewSaveStartupPatch)).Patch();
