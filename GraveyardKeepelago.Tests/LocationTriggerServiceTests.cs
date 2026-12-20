@@ -27,6 +27,22 @@ public class LocationTriggerServiceTests
     }
 
     [Theory]
+    [InlineData("LOCATION_REFUGEE_COOK_REWARD_BUILD_KITCHEN", "npc_refugee_cook", 119, null)]
+    [InlineData("LOCATION_REFUGEE_COOK_REWARD_BUILD_BEEHIVES", "npc_refugee_cook", 6, 2)]
+    [InlineData("LOCATION_REFUGEE_TANNER_REWARD_BUILD_FARM_FENCE", "npc_refugee_tanner", 6, 1)]
+    [InlineData("LOCATION_REFUGEE_COFFIN_MAKER_REWARD_BUILD_WORKPLACE", "npc_refugee_coffin_maker", 144, null)]
+    public void RefugeeResearchRelationsAreKeptWhenTheirChecksAreReported(
+        string location, string graph, int node, int? answer)
+    {
+        var (service, checker, names) = ForEmbedded(location);
+        if (answer.HasValue)
+            Assert.Equal(FlowRewardSuppression.None, service.HandleFlowChoice(graph, node, answer.Value));
+        else
+            Assert.False(service.HandleFlowNode(graph, node, "Flow_AddRelation"));
+        Assert.Equal(names, checker.Checked);
+    }
+
+    [Theory]
     [InlineData(3)]
     [InlineData(5)]
     public void EitherInquisitorAnswerChecksTheSameLocation(int answer)

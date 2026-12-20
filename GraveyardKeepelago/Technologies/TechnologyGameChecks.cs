@@ -43,8 +43,11 @@ internal sealed class TechnologyGameChecks
             return true;
         }
 
-        if (!purchased && technologyID != null && _catalog.Definitions.TryGetValue(technologyID, out var quest) &&
-            (quest.QuestUnlock || quest.QuestReward != null))
+        if (technologyID == null)
+            return false;
+
+        if (_catalog.Definitions.TryGetValue(technologyID, out var definition) &&
+            (definition.QuestUnlock || definition.QuestReward != null) && !purchased)
         {
             if (!_locations.HandleQuestResearch(technologyID))
                 return false;
@@ -54,8 +57,7 @@ internal sealed class TechnologyGameChecks
             if (!_locations.HasTechnologyResearch(technologyID))
                 return false;
 
-            var definition = _catalog.Definitions[technologyID];
-            if (definition.QuestUnlock || (purchased && definition.RecipeItem == null))
+            if (purchased && definition.AllowsManualResearch)
                 _locations.HandleTechnologyResearch(technologyID);
         }
 
