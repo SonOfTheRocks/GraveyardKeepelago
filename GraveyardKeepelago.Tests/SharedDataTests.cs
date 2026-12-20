@@ -39,7 +39,7 @@ public class SharedDataTests
         Assert.Equal(3, questTechnologies.Length);
         Assert.All(questTechnologies, technology => Assert.Contains(technology.QuestReward, locationNames));
         Assert.Equal(27, technologies.Count(technology => technology.RecipeItem != null));
-        Assert.Equal(2, technologies.Count(technology => technology.QuestUnlock));
+        Assert.Equal(3, technologies.Count(technology => technology.QuestUnlock));
         Assert.Equal(22, technologies.Count(technology => technology.DLC == "GAME_OF_CRONE"));
     }
 
