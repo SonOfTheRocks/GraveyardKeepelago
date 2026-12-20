@@ -43,7 +43,13 @@ internal sealed class TechnologyGameChecks
             return true;
         }
 
-        if (!_locations.HandleTechnology(technologyID))
+        if (!purchased && technologyID != null && _catalog.Definitions.TryGetValue(technologyID, out var quest) &&
+            (quest.QuestUnlock || quest.QuestReward != null))
+        {
+            if (!_locations.HandleQuestResearch(technologyID))
+                return false;
+        }
+        else if (!_locations.HandleTechnology(technologyID))
         {
             if (!_locations.HasTechnologyResearch(technologyID))
                 return false;
@@ -63,7 +69,6 @@ internal sealed class TechnologyGameChecks
             definition.RecipeItem != itemID || !_locations.HasTechnologyResearch(technologyID))
             return false;
 
-        // The catalog permits exactly one research location for a recipe book.
         _locations.HandleTechnologyResearch(technologyID);
         complete();
         return true;

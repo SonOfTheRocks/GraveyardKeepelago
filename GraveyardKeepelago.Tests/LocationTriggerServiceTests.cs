@@ -129,9 +129,9 @@ public class LocationTriggerServiceTests
     public void ResearchAndRecipeBookReportTheirChecksInSeparateBatches()
     {
         var research = new[] { "Hardspares - Unlock 1", "Hardspares - Unlock 2", "Hardspares - Unlock 3" };
-        var book = "Simple and Tasty - Unlock 1";
+        var book = new[] { "Simple and Tasty - Unlock 1", "Simple and Tasty - Unlock 2", "Simple and Tasty - Unlock 3" };
         var checker = new RecordingChecker();
-        var service = ForResearch(checker, [.. research, book, "Simple and Tasty - Unlock 2"]);
+        var service = ForResearch(checker, [.. research, .. book]);
 
         Assert.False(service.HandleTechnologyDialog("Hardspares", true, false, false));
         Assert.False(service.HandleTechnology("2min"));
@@ -141,7 +141,7 @@ public class LocationTriggerServiceTests
         service.HandleTechnologyResearch("Hardspares");
         Assert.Equal(research, checker.Checked);
         service.HandleTechnologyResearch("2min");
-        Assert.Equal([.. research, book], checker.Checked);
+        Assert.Equal([.. research, .. book], checker.Checked);
         Assert.Equal(2, checker.BatchCount);
     }
 
@@ -149,16 +149,16 @@ public class LocationTriggerServiceTests
     [InlineData("First slice", "LOCATION_TUTORIAL_REWARD_ENTER_MORGUE_WITH_CORPSE")]
     [InlineData("Grave plate", "LOCATION_TUTORIAL_REWARD_TALK_TO_BISHOP_1")]
     [InlineData("Iron", "LOCATION_KREZVOLD_REWARD_ASK_ABOUT_METAL_ORE")]
-    public void QuestTechnologiesUseOnlyTheirExistingQuestCheck(string technology, string rewardKey)
+    public void QuestTechnologiesReportTheQuestCheckAndThreeResearchChecks(string technology, string rewardKey)
     {
         var reward = ClientContractLoader.LoadDefault().Locations[rewardKey].Name;
         var checker = new RecordingChecker();
-        var service = ForResearch(checker, [reward, $"{technology} - Unlock 1"]);
+        var research = TechnologyCatalog.LoadDefault().Definitions[technology].Locations;
+        var service = ForResearch(checker, [reward, .. research]);
 
-        service.HandleTechnologyResearch(technology);
-        Assert.Empty(checker.Checked);
-        Assert.True(service.HandleTechnologyDialog(technology, true, false, false));
-        Assert.Equal([reward], checker.Checked);
+        Assert.True(service.HandleQuestResearch(technology));
+        Assert.Equal([reward, .. research], checker.Checked);
+        Assert.Equal(1, checker.BatchCount);
     }
 
     [Fact]

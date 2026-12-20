@@ -38,7 +38,9 @@ internal sealed class TechnologyRewardPreviews
         _fetch = fetch;
         _warning = warning;
         _technologies = catalog.Definitions.Where(pair => enabledDLC(pair.Value.DLC)).ToDictionary(pair => pair.Key,
-            pair => (pair.Value.QuestReward != null ? new[] { pair.Value.QuestReward } : pair.Value.Locations)
+            pair => (pair.Value.QuestReward != null
+                    ? pair.Value.Locations.Append(pair.Value.QuestReward)
+                    : pair.Value.Locations)
                 .Where(active.ContainsKey).ToArray(), StringComparer.Ordinal);
     }
 

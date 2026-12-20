@@ -153,9 +153,10 @@ public sealed class TechnologyRewardDialogTests
         var catalog = TechnologyCatalog.LoadDefault();
         var dlcs = new[] { "STRANGER_SINS", "GAME_OF_CRONE", "BETTER_SAVE_SOUL" };
         bool Enabled(string dlc) => dlc == "BASE_GAME" || Array.IndexOf(dlcs, dlc) is var index && index >= 0 && (mask & 1 << index) != 0;
-        var active = catalog.Definitions.Values.SelectMany(def => def.QuestReward != null ? new[] { def.QuestReward } : def.Locations)
+        var active = catalog.Definitions.Values.SelectMany(def => def.QuestReward != null ? new[] { def.QuestReward }.Concat(def.Locations) : def.Locations)
             .Distinct().Select((name, index) => (name, id: (long)index)).ToDictionary(pair => pair.name, pair => pair.id);
-        active.Remove(Book);
+        foreach (var name in catalog.Definitions["2min"].Locations)
+            active.Remove(name);
         var feed = new TechnologyRewardPreviews(catalog, active, Enabled, _ => throw new InvalidOperationException(), _ => { });
         foreach (var (technology, definition) in catalog.Definitions.Where(pair => pair.Value.RecipeItem != null || pair.Value.QuestReward != null || pair.Value.QuestUnlock))
         {
@@ -164,6 +165,22 @@ public sealed class TechnologyRewardDialogTests
             Assert.Equal(Enabled(definition.DLC) && technology != "2min", dialog.IsTracked);
         }
         Assert.False(feed.IsRewardDialog("2min", "recipe_2min", true, false, false, false));
+    }
+
+    [Theory]
+    [InlineData("First slice", null, 4)]
+    [InlineData("2min", "recipe_2min", 3)]
+    public void RewardDialogShowsEveryActiveCheck(string technology, string? book, int count)
+    {
+        var catalog = TechnologyCatalog.LoadDefault();
+        var definition = catalog.Definitions[technology];
+        var active = definition.Locations.ToDictionary(name => name, name => (long)Array.IndexOf(definition.Locations, name) + 1);
+        if (definition.QuestReward is { } reward)
+            active.Add(reward, 4);
+        var feed = new TechnologyRewardPreviews(catalog, active, _ => true, _ => throw new InvalidOperationException(), _ => { });
+        var dialog = new TechnologyRewardDialog();
+        dialog.Open(feed, technology, book!, true, false, false, false);
+        Assert.Equal(count, dialog.Rows(feed).Count);
     }
 
     [Fact]
