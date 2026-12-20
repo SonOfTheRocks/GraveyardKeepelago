@@ -57,6 +57,9 @@ internal static class TechnologyRewardDialogView
         if (context?.IsTracked != true) return;
         var data = context.Rows(current);
         var rows = Traverse.Create(dialog).Field("_unlocks").GetValue<List<TechTreeGUIUnlockItem>>();
+        // The native dialog starts with three rows. Quest research can also have a quest reward.
+        while (rows.Count < data.Count)
+            rows.Add(ExtentionTools.Copy(rows[0], null, true, ""));
         for (var index = 0; index < rows.Count; index++)
             rows[index].Draw(index < data.Count ? RewardPreviewIcons.Data(
                 data[index].Name, data[index].Description, data[index].Placement, current) : null);

@@ -32,7 +32,8 @@ public class SharedDataTests
         var locationNames = contract.Locations.Values.Select(location => location.Name).ToHashSet();
         var technologies = TechnologyCatalog.LoadDefault().Definitions.Values;
         var researchChecks = technologies.SelectMany(technology => technology.Locations).ToArray();
-        Assert.Equal(487, researchChecks.Length);
+        Assert.All(technologies, technology => Assert.Equal(3, technology.Locations.Length));
+        Assert.Equal(552, researchChecks.Length);
         Assert.DoesNotContain(researchChecks, locationNames.Contains);
         var questTechnologies = technologies.Where(technology => technology.QuestReward != null).ToArray();
         Assert.Equal(3, questTechnologies.Length);

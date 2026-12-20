@@ -59,6 +59,10 @@ public sealed class LocationTriggerService
         => craftIDs != null && craftIDs.Any(craftID => _registry.GetCraftUnlock(craftID).Count > 0);
 
     public bool HandleTechnology(string technologyID) => Check(_registry.GetTechnology(technologyID), "technology:" + technologyID);
+    internal bool HandleQuestResearch(string technologyID)
+        => Check(_registry.GetTechnology(technologyID).Concat(_registry.GetTechnologyResearch(technologyID)).ToArray(),
+            "quest-research:" + technologyID);
+
     internal bool HasTechnologyResearch(string technologyID) => _registry.GetTechnologyResearch(technologyID).Count > 0;
     public void HandleTechnologyResearch(string technologyID) => Check(_registry.GetTechnologyResearch(technologyID), "research:" + technologyID);
 

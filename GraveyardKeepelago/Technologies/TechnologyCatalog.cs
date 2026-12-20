@@ -25,9 +25,7 @@ public sealed class TechnologyCatalog
     {
         if (definitions == null || definitions.Count == 0 || definitions.Any(entry =>
                 string.IsNullOrEmpty(entry.Key) || entry.Value == null || entry.Value.Locations == null ||
-                (entry.Value.QuestUnlock
-                    ? entry.Value.Locations.Length is not (1 or 3)
-                    : entry.Value.Locations.Length != (entry.Value.QuestReward != null ? 0 : entry.Value.RecipeItem != null ? 1 : 3)) ||
+                entry.Value.Locations.Length != 3 ||
                 entry.Value.Locations.Any(string.IsNullOrWhiteSpace) ||
                 entry.Value.Locations.Distinct().Count() != entry.Value.Locations.Length ||
                 entry.Value.RecipeItem != null && string.IsNullOrWhiteSpace(entry.Value.RecipeItem) ||

@@ -366,9 +366,9 @@ all flag combinations, unknown/known filler, markup and flags crossing the stric
 no-hint/no-check adapter. Native color contrast/rendering is not exercised in-game.
 
 The tree uses the shared technology catalog and only the validated slot's active
-locations from enabled DLCs. Quest technologies use their catalogued quest reward;
-recipe-book technologies use their one authored location. Other technologies show
-their active research locations. Native hidden-technology visibility is preserved.
+locations from enabled DLCs. Each technology has three research checks. Quest
+technologies with a catalogued quest reward show it alongside those checks.
+Native hidden-technology visibility is preserved.
 Native reward icons and native mouse/gamepad tooltips show item, recipient, game
 and location, with a placeholder until placement data is available.
 

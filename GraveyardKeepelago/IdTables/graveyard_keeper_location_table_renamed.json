@@ -1,8 +1,5 @@
 {
   "locations": {
-    "Use Scroll - Found in Cellar Trunk": {
-      "code": 0
-    },
     "Snake Reward - Prove you are the Graveyard Keeper": {
       "code": 1
     },
@@ -128,18 +125,6 @@
     },
     "Tress Reward - For repairing the Village": {
       "code": 42
-    },
-    "Use Scroll - Bought from Miss Chain (1)": {
-      "code": 43
-    },
-    "Use Scroll - Bought from Miss Chain (2)": {
-      "code": 44
-    },
-    "Use Scroll - Bought from Miss Chain (3)": {
-      "code": 45
-    },
-    "Use Scroll - Bought from Miss Chain (4)": {
-      "code": 46
     },
     "Horadric - Ask about kitchen garden": {
       "code": 47

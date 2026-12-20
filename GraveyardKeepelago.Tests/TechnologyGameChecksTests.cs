@@ -79,12 +79,13 @@ public sealed class TechnologyGameChecksTests
         {
             [Book] = 30,
             ["Simple and Tasty - Unlock 2"] = 31,
+            ["Simple and Tasty - Unlock 3"] = 32,
         });
         var researched = new List<string>();
         var effects = 0;
         void Complete()
         {
-            Assert.Equal([30L], Assert.Single(sent));
+            Assert.Equal([30L, 31L, 32L], Assert.Single(sent));
             checks.Complete("2min", researched, () => effects++);
         }
 
@@ -96,24 +97,26 @@ public sealed class TechnologyGameChecksTests
     }
 
     [Fact]
-    public void QuestUnlockRoutesOnlyTheQuestReward()
+    public void QuestUnlockReportsTheQuestRewardAndThreeResearchChecks()
     {
         var questName = ClientContractLoader.LoadDefault().Locations[Quest].Name;
         var (checks, sent) = BindOnline(new Dictionary<string, long>
         {
             [questName] = 40,
-            ["First slice - Unlock 1"] = 41,
+            ["First Slice - Unlock 1"] = 41,
+            ["First Slice - Unlock 2"] = 42,
+            ["First Slice - Unlock 3"] = 43,
         });
         var researched = new List<string>();
 
         Assert.True(checks.TryUnlock("First slice", purchased: false,
             () => checks.Complete("First slice", researched, () => Assert.Contains("First slice", researched))));
         Assert.Equal(["First slice"], researched);
-        Assert.Equal([40L], Assert.Single(sent));
+        Assert.Equal([40L, 41L, 42L, 43L], Assert.Single(sent));
     }
 
     [Theory]
-    [InlineData("Jelly", "Jelly - Unlock", 1)]
+    [InlineData("Jelly", "Jelly - Unlock", 3)]
     [InlineData("Honey cake", "Honey Cake - Unlock", 3)]
     public void NativeQuestUnlockReportsItsResearchChecks(string technology, string prefix, int count)
     {
