@@ -62,9 +62,21 @@ internal sealed class JournalInbox : IDisposable
         {
             if (_disposed || string.IsNullOrWhiteSpace(text)) return;
             var original = text.Replace("\r", "");
-            text = _redact(text).Replace("\r", "");
-            // Redact the whole message first, including credentials split across SDK parts.
-            if (text != original || parts != null && string.Concat(parts.Select(part => part.Text)).Replace("\r", "") != original) parts = null;
+            text = _redact(original).Replace("\r", "");
+            if (parts != null && string.Concat(parts.Select(part => part.Text)).Replace("\r", "") != original)
+                parts = null;
+            if (parts != null && text != original)
+            {
+                var redactedParts = parts.Select(part => new JournalPart
+                {
+                    Text = _redact((part.Text ?? string.Empty).Replace("\r", "")).Replace("\r", ""),
+                    Role = part.Role,
+                    Flags = part.Flags,
+                }).ToList();
+                // Whole-message redaction also catches credentials split across SDK parts.
+                // Keep colors only if the typed text equals the fully redacted message.
+                parts = string.Concat(redactedParts.Select(part => part.Text)) == text ? redactedParts : null;
+            }
             if (text.Length > TextLimit)
             {
                 var length = char.IsHighSurrogate(text[TextLimit - 1]) ? TextLimit - 1 : TextLimit;
