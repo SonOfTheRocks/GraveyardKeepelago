@@ -48,6 +48,24 @@ public sealed class JournalPresentationTests : IDisposable
     }
 
     [Fact]
+    public void RedactingTheLocalSlotNameKeepsTheItemColor()
+    {
+        using var inbox = new JournalInbox(null!, value => value.Replace("Player1", "[redacted]"));
+        var parts = new List<JournalPart>
+        {
+            Part("Player1", JournalRole.Player), Part(" found their "),
+            Part("Gathering: Iron ore", JournalRole.Item, ItemFlags.Advancement),
+        };
+        inbox.Capture("Player1 found their Gathering: Iron ore", parts: parts);
+        var captured = Assert.Single(inbox.Drain());
+
+        Assert.Equal("[redacted] found their Gathering: Iron ore", captured.Text);
+        Assert.Equal(ItemFlags.Advancement, captured.Parts[2].Flags);
+        Assert.Contains("[c][AF99EF]Gathering: Iron ore[-][/c]", JournalPresentation.Format(captured));
+        Assert.DoesNotContain("Player1", JournalPresentation.Format(captured));
+    }
+
+    [Fact]
     public void TruncationAndCrNormalizationPreserveTextAndDoNotSplitSurrogates()
     {
         using var inbox = new JournalInbox(null!, value => value);
