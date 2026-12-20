@@ -117,8 +117,11 @@ public sealed class TechnologyGameChecksTests
 
     [Theory]
     [InlineData("Jelly", "Jelly - Unlock", 3)]
-    [InlineData("Honey cake", "Honey Cake - Unlock", 3)]
     [InlineData("Garden beds", "Garden Beds - Unlock", 3)]
+    [InlineData("Honey cake", "Honey Cake - Unlock", 3)]
+    [InlineData("Fish", "Fish Dishes - Unlock", 3)]
+    [InlineData("French cuisine", "Egg Dishes - Unlock", 3)]
+    [InlineData("soul_sins_1", "Beginner Healer - Unlock", 3)]
     public void NativeQuestUnlockReportsItsResearchChecks(string technology, string prefix, int count)
     {
         var active = Enumerable.Range(1, count).ToDictionary(index => $"{prefix} {index}", index => (long)index);
@@ -128,6 +131,80 @@ public sealed class TechnologyGameChecksTests
         Assert.True(checks.TryUnlock(technology, purchased: false, () => { }));
         Assert.True(checks.TryUnlock(technology, purchased: false, () => { }));
         Assert.Equal(active.Values.ToArray(), Assert.Single(sent));
+    }
+
+    [Theory]
+    [InlineData("Journalist", null)]
+    [InlineData("Advanced gravestones", "recipe_advanced_gravestones")]
+    [InlineData("Advanced gravestones II", "recipe_advanced_gravestones_2")]
+    [InlineData("Vegetable set", "recipe_vegetable_set")]
+    [InlineData("Milk processing", "recipe_milk_processing")]
+    [InlineData("In Lentil We Trust", "recipe_in_lentil_we_trust")]
+    [InlineData("tech_bag_farming", "recipe_bag_farming")]
+    [InlineData("tech_bag_fishing", "recipe_bag_fishing")]
+    public void AlternateResearchRoutesUseTheSameChecksInEitherOrder(string technology, string? book)
+    {
+        var names = TechnologyCatalog.LoadDefault().Definitions[technology].Locations;
+        var active = names.Select((name, index) => (name, id: (long)index + 1)).ToDictionary(pair => pair.name, pair => pair.id);
+        foreach (var questFirst in new[] { true, false })
+        {
+            var (checks, sent) = BindOnline(active);
+            var researched = new List<string>();
+            var effects = 0;
+            void Complete() => checks.Complete(technology, researched, () => effects++);
+            void Quest() => Assert.True(checks.TryUnlock(technology, purchased: false, Complete));
+            void Alternate()
+            {
+                if (book == null)
+                    Assert.True(checks.TryUnlock(technology, purchased: true, Complete));
+                else
+                    Assert.True(checks.TryUseRecipeBook(book, technology, Complete));
+            }
+
+            if (questFirst) Quest(); else Alternate();
+            Assert.Equal(active.Values.ToArray(), Assert.Single(sent));
+            if (questFirst) Alternate(); else Quest();
+            Assert.Single(sent);
+            Assert.Equal(1, effects);
+        }
+    }
+
+    [Fact]
+    public void UnusedAlchemistBookIsNotAResearchSource()
+    {
+        var (checks, sent) = BindOnline(new Dictionary<string, long> { ["Alchemists Bag - Unlock 1"] = 31 });
+        Assert.False(checks.TryUseRecipeBook("recipe_bag_alchemy", "tech_bag_alchemy", () => { }));
+        Assert.Empty(sent);
+        Assert.True(checks.TryUnlock("tech_bag_alchemy", purchased: false, () => { }));
+        Assert.Equal([31L], Assert.Single(sent));
+    }
+
+    [Theory]
+    [InlineData("Vegetable dishes", "Farmer - Ask about farming", "Vegetable Dishes")]
+    [InlineData("Fish", "Lighthouse Keeper - Ask about fish dishes", "Fish Dishes")]
+    [InlineData("French cuisine", "The Village - Look at Eggs", "Egg Dishes")]
+    public void ResearchDialogueReportsItsOwnCheckAndAllThreeResearchChecksTogether(
+        string technology, string dialogue, string research)
+    {
+        var (checks, sent) = BindOnline(new Dictionary<string, long>
+        {
+            [dialogue] = 20,
+            [$"{research} - Unlock 1"] = 21,
+            [$"{research} - Unlock 2"] = 22,
+            [$"{research} - Unlock 3"] = 23,
+        });
+        var researched = new List<string>();
+        var effects = 0;
+        void Complete() => checks.Complete(technology, researched, () => effects++);
+
+        Assert.True(checks.TryUnlock(technology, purchased: false, () => { }, fromSharedGrant: true));
+        Assert.Empty(sent);
+        Assert.True(checks.TryUnlock(technology, purchased: false, Complete));
+        Assert.True(checks.TryUnlock(technology, purchased: false, Complete));
+
+        Assert.Equal([20L, 21L, 22L, 23L], Assert.Single(sent));
+        Assert.Equal([technology], researched);
+        Assert.Equal(1, effects);
     }
 
     [Fact]

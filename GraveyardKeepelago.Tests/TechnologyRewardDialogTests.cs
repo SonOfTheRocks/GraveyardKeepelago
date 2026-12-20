@@ -13,6 +13,8 @@ public sealed class TechnologyRewardDialogTests
     {
         [Book] = 30, [Quest] = 40, ["Hardspares - Unlock 1"] = 50,
         ["Important Parts - Unlock 1"] = 60, ["Important Parts - Unlock 2"] = 61, ["Important Parts - Unlock 3"] = 62,
+        ["Farmer - Ask about farming"] = 70,
+        ["Vegetable Dishes - Unlock 1"] = 71, ["Vegetable Dishes - Unlock 2"] = 72, ["Vegetable Dishes - Unlock 3"] = 73,
     };
     private static IReadOnlyDictionary<long, RewardPlacement> Results(string recipient = "René") =>
         Active.Values.ToDictionary(id => id, id => new RewardPlacement { Item = "Crème " + id, Recipient = recipient, Game = "Other Game" });
@@ -85,23 +87,43 @@ public sealed class TechnologyRewardDialogTests
         Assert.Equal(1, calls);
     }
 
-    [Fact]
-    public void ResearchConfirmationShowsTheThreeApRewardsWhenPlacementsArrive()
+    [Theory]
+    [InlineData("Journalist", null)]
+    [InlineData("Vegetable set", "recipe_vegetable_set")]
+    public void EitherResearchSourcePreviewsTheSameLocations(string technology, string? book)
+    {
+        var catalog = TechnologyCatalog.LoadDefault();
+        var locations = catalog.Definitions[technology].Locations;
+        var active = locations.Select((name, index) => (name, id: (long)index)).ToDictionary(pair => pair.name, pair => pair.id);
+        var feed = new TechnologyRewardPreviews(catalog, active, _ => true, _ => throw new InvalidOperationException(), _ => { });
+        var dialog = new TechnologyRewardDialog();
+
+        dialog.Open(feed, technology, null!, true, false, false, false);
+        Assert.Equal(locations, dialog.Rows(feed).Select(row => row.Description));
+        dialog.Open(feed, technology, book!, book != null, false, false, false);
+        Assert.Equal(locations, dialog.Rows(feed).Select(row => row.Description));
+    }
+
+    [Theory]
+    [InlineData("Important parts", false, 60)]
+    [InlineData("Vegetable dishes", true, 71)]
+    public void ResearchDialogShowsTheThreeApRewardsWhenPlacementsArrive(string technology, bool forced, int firstLocation)
     {
         var result = new TaskCompletionSource<IReadOnlyDictionary<long, RewardPlacement>>();
         var feed = Feed(_ => result.Task);
         var dialog = new TechnologyRewardDialog();
 
-        dialog.Open(feed, "Important parts", null!, false, false, false, false);
+        dialog.Open(feed, technology, null!, forced, false, false, false);
         Assert.True(dialog.IsTracked);
-        Assert.False(dialog.ShowRewardHeading);
+        Assert.Equal(forced, dialog.ShowRewardHeading);
         Assert.All(dialog.Rows(feed), row => Assert.Equal("Archipelago …", row.Name));
         Assert.Equal(3, dialog.Rows(feed).Count);
 
         Assert.False(feed.Update(0));
         result.SetResult(Results());
         Assert.True(feed.Update(1));
-        Assert.Equal(["Crème 60", "Crème 61", "Crème 62"], dialog.Rows(feed).Select(row => row.Name));
+        Assert.Equal(Enumerable.Range(firstLocation, 3).Select(id => "Crème " + id),
+            dialog.Rows(feed).Select(row => row.Name));
     }
 
     [Theory]

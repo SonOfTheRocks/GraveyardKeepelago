@@ -18,14 +18,16 @@ internal static class LocationTriggerTypes
 
 public sealed class LocationTriggerMatch
 {
-    public LocationTriggerMatch(string locationName, string triggerType)
+    public LocationTriggerMatch(string locationName, string triggerType, bool preserveVanilla = false)
     {
         LocationName = locationName;
         TriggerType = triggerType;
+        PreserveVanilla = preserveVanilla;
     }
 
     public string LocationName { get; }
     public string TriggerType { get; }
+    public bool PreserveVanilla { get; }
 }
 
 public sealed class LocationTriggerRegistry
@@ -48,7 +50,7 @@ public sealed class LocationTriggerRegistry
 
             foreach (var trigger in location.Triggers)
             {
-                var match = new LocationTriggerMatch(location.Name, trigger.Type);
+                var match = new LocationTriggerMatch(location.Name, trigger.Type, trigger.PreserveVanilla);
                 switch (trigger.Type)
                 {
                     case LocationTriggerTypes.FlowQuestReward:

@@ -59,6 +59,7 @@ public sealed class LocationTriggerService
         => craftIDs != null && craftIDs.Any(craftID => _registry.GetCraftUnlock(craftID).Count > 0);
 
     public bool HandleTechnology(string technologyID) => Check(_registry.GetTechnology(technologyID), "technology:" + technologyID);
+
     internal bool HandleQuestResearch(string technologyID)
         => Check(_registry.GetTechnology(technologyID).Concat(_registry.GetTechnologyResearch(technologyID)).ToArray(),
             "quest-research:" + technologyID);
@@ -76,9 +77,12 @@ public sealed class LocationTriggerService
     {
         var suppression = FlowRewardSuppression.None;
         foreach (var match in matches)
-            suppression |= match.TriggerType == LocationTriggerTypes.FlowQuestReward
-                ? FlowRewardSuppression.Quest
-                : FlowRewardSuppression.Relation;
+        {
+            if (!match.PreserveVanilla)
+                suppression |= match.TriggerType == LocationTriggerTypes.FlowQuestReward
+                    ? FlowRewardSuppression.Quest
+                    : FlowRewardSuppression.Relation;
+        }
         return suppression;
     }
 
