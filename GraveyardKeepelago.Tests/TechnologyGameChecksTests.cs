@@ -181,8 +181,8 @@ public sealed class TechnologyGameChecksTests
 
     [Theory]
     [InlineData("Vegetable dishes", "Farmer - Ask about farming", "Vegetable Dishes")]
-    [InlineData("Gathering", "Gerry Reward - Come back from the village (1)", "Gathering")]
-    [InlineData("Bread", "Gerry Reward - Come back from the village (2)", "Bread")]
+    [InlineData("Fish", "Lighthouse Keeper - Ask about fish dishes", "Fish Dishes")]
+    [InlineData("French cuisine", "The Village - Look at Eggs", "Egg Dishes")]
     public void ResearchDialogueReportsItsOwnCheckAndAllThreeResearchChecksTogether(
         string technology, string dialogue, string research)
     {
