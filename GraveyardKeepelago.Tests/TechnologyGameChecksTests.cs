@@ -118,6 +118,7 @@ public sealed class TechnologyGameChecksTests
     [Theory]
     [InlineData("Jelly", "Jelly - Unlock", 3)]
     [InlineData("Honey cake", "Honey Cake - Unlock", 3)]
+    [InlineData("Garden beds", "Garden Beds - Unlock", 3)]
     public void NativeQuestUnlockReportsItsResearchChecks(string technology, string prefix, int count)
     {
         var active = Enumerable.Range(1, count).ToDictionary(index => $"{prefix} {index}", index => (long)index);
