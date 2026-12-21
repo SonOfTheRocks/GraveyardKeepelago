@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Runtime.CompilerServices;
 using GraveyardKeepelago.Items.Grants;
 using HarmonyLib;
@@ -8,12 +9,13 @@ namespace GraveyardKeepelago.GameModifications.Patches;
 [HarmonyPatch(typeof(BuffIcon), nameof(BuffIcon.Redraw))]
 internal static class PermanentBuffTimerPatch
 {
-    private const string Infinity = "∞";
-    private static readonly ConditionalWeakTable<UILabel, Object> OriginalFonts = new();
-    private static Font _fallbackFont;
+    private const string InfinitySpriteName = "ui_btn_icon_infinity";
+    private static readonly ConditionalWeakTable<UILabel, UI2DSprite> Markers = new();
+    private static Sprite _infinitySprite;
+    private static bool _lookedUpSprite;
 
-    internal static string GetTimerOverride(PlayerBuff buff, bool showTimer) =>
-        showTimer && buff != null && PermanentBuffGrant.IsPermanent(buff.end_time) ? Infinity : null;
+    internal static bool ShouldShowSprite(PlayerBuff buff, bool showTimer) =>
+        showTimer && buff != null && PermanentBuffGrant.IsPermanent(buff.end_time);
 
     private static bool Prefix(BuffIcon __instance)
     {
@@ -21,34 +23,44 @@ internal static class PermanentBuffTimerPatch
         if (label == null)
             return true;
 
-        var timer = GetTimerOverride(__instance.linked_buff, __instance.show_timer);
-        if (timer == null)
+        if (!ShouldShowSprite(__instance.linked_buff, __instance.show_timer))
         {
-            if (OriginalFonts.TryGetValue(label, out var original))
-            {
-                label.ambigiousFont = original;
-                OriginalFonts.Remove(label);
-            }
+            if (Markers.TryGetValue(label, out var hiddenMarker) && hiddenMarker != null)
+                hiddenMarker.enabled = false;
             return true;
         }
 
-        if (label.text != timer)
+        if (!_lookedUpSprite)
         {
-            // Some native bitmap fonts omit mathematical symbols.
-            var supportsInfinity = label.trueTypeFont != null
-                ? label.trueTypeFont.HasCharacter(Infinity[0])
-                : label.bitmapFont?.bmFont?.GetGlyph(Infinity[0]) != null;
-            if (!supportsInfinity)
-            {
-                _fallbackFont ??= Resources.GetBuiltinResource<Font>("Arial.ttf");
-                if (_fallbackFont != null)
-                {
-                    OriginalFonts.GetValue(label, current => current.ambigiousFont);
-                    label.trueTypeFont = _fallbackFont;
-                }
-            }
-            label.text = timer;
+            // Scene UI sprites can be loaded without being in the item sprite collection.
+            _infinitySprite = EasySpritesCollection.GetSprite(InfinitySpriteName, not_found_is_valid: true)
+                ?? Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(sprite => sprite.name == InfinitySpriteName);
+            _lookedUpSprite = true;
         }
+
+        if (_infinitySprite == null)
+        {
+            label.text = "∞";
+            return false;
+        }
+
+        label.text = string.Empty;
+        var marker = Markers.GetValue(label, CreateMarker);
+        var center = label.localCenter;
+        var position = new Vector3(Mathf.Round(center.x), Mathf.Round(center.y), 0);
+        if (marker.transform.localPosition != position)
+            marker.transform.localPosition = position;
+        marker.enabled = true;
         return false;
+    }
+
+    private static UI2DSprite CreateMarker(UILabel label)
+    {
+        var marker = label.gameObject.AddWidget<UI2DSprite>(label.depth);
+        marker.name = "Permanent Buff Infinity";
+        marker.pivot = UIWidget.Pivot.Center;
+        marker.sprite2D = _infinitySprite;
+        marker.MakePixelPerfect();
+        return marker;
     }
 }
