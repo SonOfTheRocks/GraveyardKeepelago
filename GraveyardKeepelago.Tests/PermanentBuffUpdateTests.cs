@@ -43,13 +43,13 @@ public sealed class PermanentBuffUpdateTests
     }
 
     [Theory]
-    [InlineData(float.MaxValue, true, "∞")]
-    [InlineData(float.MaxValue, false, null)]
-    [InlineData(120f, true, null)]
-    public void BuffTimerUsesInfinityOnlyForVisiblePermanentTimers(float endTime, bool showTimer, string? expectedText)
+    [InlineData(float.MaxValue, true, true)]
+    [InlineData(float.MaxValue, false, false)]
+    [InlineData(120f, true, false)]
+    public void BuffTimerUsesInfinitySpriteOnlyForVisiblePermanentTimers(float endTime, bool showTimer, bool expected)
     {
         var buff = new PlayerBuff { end_time = endTime };
 
-        Assert.Equal(expectedText, PermanentBuffTimerPatch.GetTimerOverride(buff, showTimer));
+        Assert.Equal(expected, PermanentBuffTimerPatch.ShouldShowSprite(buff, showTimer));
     }
 }
