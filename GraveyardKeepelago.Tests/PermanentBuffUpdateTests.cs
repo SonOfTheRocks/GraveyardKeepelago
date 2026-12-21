@@ -1,6 +1,7 @@
 using GraveyardKeepelago.Logic;
 using GraveyardKeepelago.Items;
 using GraveyardKeepelago.Items.Grants;
+using GraveyardKeepelago.GameModifications.Patches;
 using HarmonyLib;
 using KaitoKid.Utilities.Interfaces;
 using Moq;
@@ -39,5 +40,16 @@ public sealed class PermanentBuffUpdateTests
     {
         Assert.False(PermanentBuffGrant.IsPermanent(120));
         Assert.True(PermanentBuffGrant.IsPermanent(float.MaxValue));
+    }
+
+    [Theory]
+    [InlineData(float.MaxValue, true, "∞")]
+    [InlineData(float.MaxValue, false, null)]
+    [InlineData(120f, true, null)]
+    public void BuffTimerUsesInfinityOnlyForVisiblePermanentTimers(float endTime, bool showTimer, string? expectedText)
+    {
+        var buff = new PlayerBuff { end_time = endTime };
+
+        Assert.Equal(expectedText, PermanentBuffTimerPatch.GetTimerOverride(buff, showTimer));
     }
 }
