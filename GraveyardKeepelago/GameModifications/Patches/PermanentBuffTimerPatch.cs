@@ -17,13 +17,15 @@ internal static class PermanentBuffTimerPatch
     internal static bool ShouldShowSprite(PlayerBuff buff, bool showTimer) =>
         showTimer && buff != null && PermanentBuffGrant.IsPermanent(buff.end_time);
 
-    private static bool Prefix(BuffIcon __instance)
+    private static bool Prefix(BuffIcon __instance) =>
+        RedrawTimer(__instance.txt_timer, ShouldShowSprite(__instance.linked_buff, __instance.show_timer));
+
+    internal static bool RedrawTimer(UILabel label, bool showSprite, bool useLabelAlignment = false)
     {
-        var label = __instance.txt_timer;
         if (label == null)
             return true;
 
-        if (!ShouldShowSprite(__instance.linked_buff, __instance.show_timer))
+        if (!showSprite)
         {
             if (Markers.TryGetValue(label, out var hiddenMarker) && hiddenMarker != null)
                 hiddenMarker.enabled = false;
@@ -47,11 +49,25 @@ internal static class PermanentBuffTimerPatch
         label.text = string.Empty;
         var marker = Markers.GetValue(label, CreateMarker);
         var center = label.localCenter;
-        var position = new Vector3(Mathf.Round(center.x), Mathf.Round(center.y), 0);
+        var x = useLabelAlignment
+            ? AlignedSpriteCenterX(center.x, label.width, marker.width, label.alignment, label.pivotOffset.x)
+            : center.x;
+        var position = new Vector3(Mathf.Round(x), Mathf.Round(center.y), 0);
         if (marker.transform.localPosition != position)
             marker.transform.localPosition = position;
         marker.enabled = true;
         return false;
+    }
+
+    internal static float AlignedSpriteCenterX(float center, int labelWidth, int spriteWidth,
+        NGUIText.Alignment alignment, float pivotX)
+    {
+        var space = labelWidth - spriteWidth;
+        if (alignment == NGUIText.Alignment.Left || (alignment == NGUIText.Alignment.Automatic && pivotX == 0f))
+            return center - space / 2f;
+        if (alignment == NGUIText.Alignment.Right || (alignment == NGUIText.Alignment.Automatic && pivotX == 1f))
+            return center + space / 2f;
+        return center;
     }
 
     private static UI2DSprite CreateMarker(UILabel label)
@@ -62,5 +78,16 @@ internal static class PermanentBuffTimerPatch
         marker.sprite2D = _infinitySprite;
         marker.MakePixelPerfect();
         return marker;
+    }
+}
+
+[HarmonyPatch(typeof(PerkBuffItemGUI), nameof(PerkBuffItemGUI.Redraw))]
+internal static class CharacterBuffTimerPatch
+{
+    private static bool Prefix(PerkBuffItemGUI __instance)
+    {
+        var buff = __instance.linked_buff;
+        var showSprite = PermanentBuffTimerPatch.ShouldShowSprite(buff, showTimer: true) && !buff.definition.do_not_show_timer;
+        return PermanentBuffTimerPatch.RedrawTimer(__instance.txt_timer, showSprite, useLabelAlignment: true);
     }
 }
