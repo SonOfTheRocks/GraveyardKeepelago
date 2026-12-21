@@ -7,13 +7,15 @@ namespace GraveyardKeepelago.GameModifications.UI;
 internal sealed class NativeFormLayout
 {
     private readonly UILabel _anchor;
+    private readonly UIWidget _window;
     private readonly List<Action<float, float, float, float>> _rows = new();
     private float _captionWidth;
     private readonly float _nativeWidth;
     public int ReservedLineCount => NativeFormGeometry.StatusLineCount(_rows.Count);
-    public NativeFormLayout(UILabel anchor)
+    public NativeFormLayout(UILabel anchor, UIWidget window)
     {
         _anchor = anchor;
+        _window = window;
         _nativeWidth = anchor.width;
     }
 
@@ -37,11 +39,15 @@ internal sealed class NativeFormLayout
 
     public void Reposition()
     {
-        // The owner mirrors label_1's native transform, outside the UITable's children.
-        // Its geometry follows the native dialog, including UI scale and anchor updates.
-        var topLeft = _anchor.localCorners[1];
+        // Follow the status label vertically, and use the window for horizontal bounds.
+        // The native table and anchors can change the label's width when the dialog opens.
+        var top = _anchor.localCorners[1].y;
+        var windowCorners = _window.worldCorners;
+        var left = _anchor.transform.InverseTransformPoint(windowCorners[1]).x;
+        var right = _anchor.transform.InverseTransformPoint(windowCorners[2]).x;
+        var bounds = NativeFormGeometry.FieldRowBounds(left, right, _anchor.fontSize);
         var line = Mathf.Max(1, _anchor.fontSize + _anchor.spacingY);
         for (var i = 0; i < _rows.Count; i++)
-            _rows[i](topLeft.x, topLeft.y - NativeFormGeometry.RowTopOffset(i, line), _anchor.width, line);
+            _rows[i](bounds.Left, top - NativeFormGeometry.RowTopOffset(i, line), bounds.Width, line);
     }
 }
