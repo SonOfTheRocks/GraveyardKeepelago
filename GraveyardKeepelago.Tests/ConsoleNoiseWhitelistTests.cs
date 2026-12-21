@@ -10,12 +10,14 @@ public class ConsoleNoiseWhitelistTests
     private const string Message = "Cannot use 'MovePosition' on a static body.";
     private const string ActiveGraph = "<b>(NodeCanvas Warning)</b>: Graph is already Active.";
     private const string MissingWorldObject = "World Object not found";
+    private const string IdlePointAlreadyFree = "Can not free idle point: point is already free or not set!";
 
     [Theory]
     [InlineData(LogLevel.Warning, ActiveGraph)]
     [InlineData(LogLevel.Warning, ConsoleNoiseWhitelist.NativeInventoryLayerDiagnostic)]
     [InlineData(LogLevel.Warning, ConsoleNoiseWhitelist.NativeInventoryLayerDiagnostic + "\n  at UIWidget.CheckLayer()")]
     [InlineData(LogLevel.Warning, ConsoleNoiseWhitelist.NativeLayerRepairWarning)]
+    [InlineData(LogLevel.Error, IdlePointAlreadyFree)]
     [InlineData(LogLevel.Error, MissingWorldObject)]
     [InlineData(LogLevel.Warning, "Error adding sprite to a library - duplicate name: 700_work_bot_up_01")]
     [InlineData(LogLevel.Warning, "Error adding sprite to a library - duplicate name: 312_hed_down")]
@@ -51,6 +53,10 @@ public class ConsoleNoiseWhitelistTests
     [InlineData("Unity Log", LogLevel.Warning, MissingWorldObject)]
     [InlineData("Unity Log", LogLevel.Fatal, MissingWorldObject)]
     [InlineData("Unity Log", LogLevel.Error, MissingWorldObject + ": npc")]
+    [InlineData("GraveyardKeepelago", LogLevel.Error, IdlePointAlreadyFree)]
+    [InlineData("Unity Log", LogLevel.Warning, IdlePointAlreadyFree)]
+    [InlineData("Unity Log", LogLevel.Error, IdlePointAlreadyFree + " Extra context")]
+    [InlineData("Unity Log", LogLevel.Error, "Can not free idle point: village_idle_3")]
     [InlineData("Unity Log", LogLevel.Error | LogLevel.Warning, MissingWorldObject)]
     [InlineData("GraveyardKeepelago", LogLevel.Warning, "Error loading asset \"asset\"")]
     [InlineData("Unity Log", LogLevel.Error, "Error loading asset \"asset\"")]
