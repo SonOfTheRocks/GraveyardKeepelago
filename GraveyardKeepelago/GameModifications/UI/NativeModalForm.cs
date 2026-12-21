@@ -48,7 +48,7 @@ internal sealed class NativeModalForm : IDisposable
         _root.transform.SetParent(panel.transform.IsChildOf(dialog.transform)
             ? panel.transform : dialog.transform, false);
         AlignWithLabel();
-        _layout = new NativeFormLayout(dialog.label_1);
+        _layout = new NativeFormLayout(dialog.label_1, _window);
     }
 
     public NativeTextInput AddTextInput(string caption, bool password = false)

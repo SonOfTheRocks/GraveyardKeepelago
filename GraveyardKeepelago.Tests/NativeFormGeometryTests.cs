@@ -5,6 +5,22 @@ namespace GraveyardKeepelago.Tests;
 public class NativeFormGeometryTests
 {
     [Theory]
+    [InlineData(-153, 153, 16, -134, 268, 155)]
+    [InlineData(-306, 306, 32, -268, 536, 310)]
+    public void FieldRowsUseTheReferenceInsetsAndInputWidth(
+        float windowLeft, float windowRight, float fontSize, float expectedLeft, float expectedWidth, float expectedInputWidth)
+    {
+        var bounds = NativeFormGeometry.FieldRowBounds(windowLeft, windowRight, fontSize);
+        var scale = fontSize / 16;
+        var captionOffset = NativeControlGeometry.InlineControlOffset(204 * scale, 105 * scale, 8 * scale);
+
+        Assert.Equal(expectedLeft, bounds.Left);
+        Assert.Equal(expectedWidth, bounds.Width);
+        Assert.Equal(expectedInputWidth, bounds.Width - captionOffset);
+        Assert.Equal(bounds.Left - windowLeft, windowRight - (bounds.Left + bounds.Width));
+    }
+
+    [Theory]
     [InlineData(268, 306)]
     [InlineData(204, 242)]
     public void WindowTracksContentWidthAndPreservesNativeMargins(float contentWidth, float expectedWindowWidth)
