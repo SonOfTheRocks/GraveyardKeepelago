@@ -52,4 +52,22 @@ public sealed class PermanentBuffUpdateTests
 
         Assert.Equal(expected, PermanentBuffTimerPatch.ShouldShowSprite(buff, showTimer));
     }
+
+    [Fact]
+    public void PerkRowsHaveNoPermanentBuffSprite()
+    {
+        Assert.False(PermanentBuffTimerPatch.ShouldShowSprite(null, showTimer: true));
+    }
+
+    [Theory]
+    [InlineData(NGUIText.Alignment.Left, 0.5f, -11f)]
+    [InlineData(NGUIText.Alignment.Right, 0.5f, 11f)]
+    [InlineData(NGUIText.Alignment.Center, 0f, 0f)]
+    [InlineData(NGUIText.Alignment.Automatic, 0f, -11f)]
+    [InlineData(NGUIText.Alignment.Automatic, 0.5f, 0f)]
+    [InlineData(NGUIText.Alignment.Automatic, 1f, 11f)]
+    public void CharacterBuffSpriteFollowsTimerTextAlignment(NGUIText.Alignment alignment, float pivotX, float expected)
+    {
+        Assert.Equal(expected, PermanentBuffTimerPatch.AlignedSpriteCenterX(0, 40, 18, alignment, pivotX));
+    }
 }
