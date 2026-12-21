@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GraveyardKeepelago.Goals;
 using GraveyardKeepelago.Logic;
 using KaitoKid.ArchipelagoUtilities.Net.Client.ConnectionResults;
 using KaitoKid.ArchipelagoUtilities.Net.Interfaces;
@@ -64,8 +65,8 @@ namespace GraveyardKeepelago.Archipelago
                 Goal = (Goal)goal;
                 if (Goal == Goal.Graveyard)
                 {
-                    if (!TryInteger("graveyard_goal_rating", 0, 2484, out var rating))
-                        GoalValidationError = "Graveyard slots require an integer graveyard_goal_rating from 0 through 2484.";
+                    if (!TryInteger("graveyard_goal_rating", 0, GoalManager.MaxGraveyardRating, out var rating))
+                        GoalValidationError = $"Graveyard slots require an integer graveyard_goal_rating from 0 through {GoalManager.MaxGraveyardRating}.";
                     else
                         GraveyardGoalRating = rating;
                 }

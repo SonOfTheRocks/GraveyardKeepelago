@@ -1,7 +1,7 @@
 # Goal completion
 
 Slot data must declare integer `goal` 0 (Portal) or 1 (Graveyard). Graveyard
-also requires integer `graveyard_goal_rating` in 0–2484. The effective target
+also requires integer `graveyard_goal_rating` in 0–2488. The effective target
 sent by the APWorld is used unchanged. Missing or invalid required fields reject
 connection and reconnect; there is no implicit Portal fallback. Portal does not
 use the rating field. The declared data version must match the embedded manifest.

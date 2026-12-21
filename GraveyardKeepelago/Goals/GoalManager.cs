@@ -9,6 +9,8 @@ namespace GraveyardKeepelago.Goals;
 // Driven only from Plugin.Update on the Unity thread. No session-specific Harmony hooks.
 internal sealed class GoalManager
 {
+    internal const int MaxGraveyardRating = 2488;
+
     private Task _send;
     private bool _reported;
     private float _nextCheck;
@@ -18,7 +20,7 @@ internal sealed class GoalManager
         {
             Goal.Portal => completedCrafts != null && completedCrafts.Contains("craft_barrel") &&
                 completedCrafts.Contains("craft_emitter"),
-            Goal.Graveyard => target >= 0 && target <= 2484 && rating.HasValue &&
+            Goal.Graveyard => target >= 0 && target <= MaxGraveyardRating && rating.HasValue &&
                 !float.IsInfinity(rating.Value) && rating.Value >= target,
             _ => false,
         };

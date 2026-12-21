@@ -13,6 +13,7 @@ public class GoalTests
     [InlineData(0)]
     [InlineData(500)]
     [InlineData(2484)]
+    [InlineData(2488)]
     public void GraveyardUsesExactTransmittedInteger(int target)
     {
         var slot = Slot(new() { ["goal"] = 1L, ["graveyard_goal_rating"] = (long)target });
@@ -27,7 +28,7 @@ public class GoalTests
     [Theory]
     [InlineData(null)]
     [InlineData(-1)]
-    [InlineData(2485)]
+    [InlineData(2489)]
     [InlineData(long.MaxValue)]
     [InlineData("500")]
     [InlineData(500.0)]
