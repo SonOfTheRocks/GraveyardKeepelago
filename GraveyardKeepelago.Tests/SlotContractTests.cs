@@ -219,7 +219,7 @@ public sealed class SlotContractTests
     [Theory]
     [InlineData(null)]
     [InlineData(-1)]
-    [InlineData(2485)]
+    [InlineData(2489)]
     [InlineData("500")]
     public void GraveyardGoalValidationIsPartOfTheConnectionContract(object? value)
     {
@@ -232,7 +232,7 @@ public sealed class SlotContractTests
     public static IEnumerable<object[]> ValidGoalAndDLCCases()
     {
         foreach (var dlcs in DLCCombinations())
-            foreach (var (goal, rating) in new[] { (0, 0), (1, 0), (1, 500), (1, 2484) })
+            foreach (var (goal, rating) in new[] { (0, 0), (1, 0), (1, 500), (1, 2488) })
                 yield return new[] { dlcs[0], dlcs[1], dlcs[2], goal, rating };
     }
 

@@ -563,7 +563,7 @@ All slots require these fields; there is no fallback for unreleased older seeds:
 | `client_version` | Nonempty string identifying the APWorld package version; diagnostic metadata, not a second compatibility version |
 | `stranger_sins`, `game_of_crone`, `better_save_soul` | Each required; boolean or integer 0/1 |
 | `goal` | Integer 0 (Portal) or 1 (Graveyard) |
-| `graveyard_goal_rating` | Required for Graveyard: integer 0–2484; ignored for Portal |
+| `graveyard_goal_rating` | Required for Graveyard: integer 0–2488; ignored for Portal |
 
 JSON integer representations (`int` and `long`) are checked before narrowing.
 Strings, floating-point values, nulls and overflows do not coerce to integers or
