@@ -43,6 +43,7 @@ public static class ConsoleNoiseWhitelist
                level == LogLevel.Error && (
                    string.Equals(text, "World Object not found", StringComparison.Ordinal) ||
                    string.Equals(text, "Can't deserialize WGO with an empty id.", StringComparison.Ordinal) ||
+                   string.Equals(text, "Can not free idle point: point is already free or not set!", StringComparison.Ordinal) ||
                    MissingZone.IsMatch(text));
     }
 }
