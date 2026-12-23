@@ -19,6 +19,9 @@ You can go to bed at full energy and sanity in both regular and Archipelago save
 When energy and health are already full, the game wakes you automatically and
 saves as usual.
 
+Meditation advances game time four times faster than vanilla meditation
+(40 times normal gameplay speed). Getting up restores normal speed.
+
 ## Connection
 
 Open the Archipelago button on the title screen, enter the server as `host:port`,

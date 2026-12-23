@@ -26,6 +26,14 @@ namespace GraveyardKeepelago.GameModifications
             {
                 _logger.LogWarning($"Could not enable sleeping at full energy: {ex.Message}");
             }
+            try
+            {
+                _harmony.CreateClassProcessor(typeof(MeditationSpeedPatch)).Patch();
+            }
+            catch (System.Exception ex)
+            {
+                _logger.LogWarning($"Could not accelerate meditation: {ex.Message}");
+            }
             
             // slow
             AddResourceLoadLogging();
