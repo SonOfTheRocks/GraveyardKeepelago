@@ -34,29 +34,47 @@ function global:dotnet {
     $global:releaseCalls.Add('test')
     $global:LASTEXITCODE = if ($global:releaseCase -eq 'tests fail') { 1 } else { 0 }
 }
+function global:python {
+    $global:releaseCalls.Add('notes')
+    $global:LASTEXITCODE = if ($global:releaseCase -eq 'notes fail') { 1 } else { 0 }
+    $position = [Array]::IndexOf($args, '--output')
+    'Generated player-facing release notes.' | Set-Content -LiteralPath $args[$position + 1]
+}
 function global:gh {
     $operation = "$($args[0]) $($args[1])"
     $global:releaseCalls.Add($operation)
     $global:LASTEXITCODE = if ($operation -eq 'release create' -and $global:releaseCase -eq 'existing release') { 1 } else { 0 }
     if ('--clobber' -in $args) { throw 'Release assets must never be overwritten.' }
+    if ($operation -eq 'release upload' -and @($args | Where-Object { "$_" -like '*build-info.json' }).Count) {
+        throw 'build-info.json must not be a release asset.'
+    }
+    if ($operation -eq 'release create') {
+        if ('--notes-file' -notin $args -or '--notes' -in $args) { throw 'Use the generated release notes.' }
+        if (('--prerelease' -in $args) -ne ($global:releaseCase -ne 'stable success')) {
+            throw 'Prerelease flag does not match the tag.'
+        }
+    }
 }
 
 $cases = @(
     @{ Name = 'dirty tree'; Calls = ''; Error = 'Commit or stash' },
     @{ Name = 'wrong tag'; Calls = ''; Error = 'HEAD must be' },
-    @{ Name = 'tests fail'; Calls = 'test'; Error = 'Client tests failed' },
-    @{ Name = 'package fails'; Calls = 'test,package'; Error = 'Packaging failed' },
-    @{ Name = 'smoke fails'; Calls = 'test,package,smoke'; Error = 'Standalone DLL verification failed' },
-    @{ Name = 'existing release'; Calls = 'test,package,smoke,release create'; Error = 'Draft creation failed' },
-    @{ Name = 'success'; Calls = 'test,package,smoke,release create,release upload'; Error = '' }
+    @{ Name = 'notes fail'; Calls = 'notes'; Error = 'Release notes generation failed' },
+    @{ Name = 'tests fail'; Calls = 'notes,test'; Error = 'Client tests failed' },
+    @{ Name = 'package fails'; Calls = 'notes,test,package'; Error = 'Packaging failed' },
+    @{ Name = 'smoke fails'; Calls = 'notes,test,package,smoke'; Error = 'Standalone DLL verification failed' },
+    @{ Name = 'existing release'; Calls = 'notes,test,package,smoke,release create'; Error = 'Draft creation failed' },
+    @{ Name = 'success'; Calls = 'notes,test,package,smoke,release create,release upload'; Error = '' },
+    @{ Name = 'stable success'; Calls = 'notes,test,package,smoke,release create,release upload'; Error = '' }
 )
 try {
     foreach ($case in $cases) {
         $global:releaseCase = $case.Name
         $global:releaseCalls = [Collections.Generic.List[string]]::new()
         $failure = ''
+        $tag = if ($case.Name -eq 'stable success') { 'v0.0.1' } else { 'v0.0.1-beta.1' }
         try {
-            & "$fixture/scripts/prepare-beta-release.ps1" -GameDirectory "$fixture/game" | Out-Null
+            & "$fixture/scripts/prepare-beta-release.ps1" -GameDirectory "$fixture/game" -Tag $tag | Out-Null
         } catch {
             $failure = $_.Exception.Message
         }
@@ -66,10 +84,10 @@ try {
         if (($case.Error -and !$failure.StartsWith($case.Error)) -or (!$case.Error -and $failure)) {
             throw "Unexpected result for '$($case.Name)': $failure"
         }
-        if ($case.Name -eq 'success') {
+        if ($case.Name -in @('success', 'stable success')) {
             $info = Get-Content "$fixture/out/build-info.json" -Raw | ConvertFrom-Json
             $hash = (Get-FileHash $global:releaseFixtureDll -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($info.tag -ne 'v0.0.1-beta.1' -or $info.commit -ne 'release-commit' -or
+            if ($info.tag -ne $tag -or $info.commit -ne 'release-commit' -or
                 $info.shared_data_commit -ne 'data-commit' -or $info.data_version -ne 14 -or $info.sha256 -ne $hash) {
                 throw 'Build info did not record the tested build and data.'
             }

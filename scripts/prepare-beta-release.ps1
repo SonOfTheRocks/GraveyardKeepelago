@@ -1,14 +1,16 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][string]$GameDirectory
+    [Parameter(Mandatory = $true)][string]$GameDirectory,
+    [Parameter(Mandatory = $true)][string]$Tag,
+    [string]$Python = 'python'
 )
 
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path $PSScriptRoot -Parent
-$tag = 'v0.0.1-beta.1'
 $githubRepository = 'SonOfTheRocks/GraveyardKeepelago'
 $game = (Resolve-Path -LiteralPath $GameDirectory).Path
 Get-Command gh -ErrorAction Stop | Out-Null
+Get-Command $Python -ErrorAction Stop | Out-Null
 
 Push-Location $repository
 try {
@@ -23,6 +25,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Initialize the shared-data submodule first.' }
     $dataVersion = (Get-Content External/GraveyardKeeperData/manifest.json -Raw | ConvertFrom-Json).data_version
     if ($dataVersion -le 0) { throw 'Shared data must declare a positive version.' }
+
+    $notesPath = Join-Path $repository 'out/release-notes.md'
+    & $Python "$repository/.github/scripts/release_notes.py" --component client --tag $Tag --output $notesPath
+    if ($LASTEXITCODE -ne 0) { throw 'Release notes generation failed; nothing was uploaded.' }
 
     # --verify-tag below also requires the tag to have been pushed to GitHub.
     dotnet test GraveyardKeepelago.Tests/GraveyardKeepelago.Tests.csproj --configuration Release "-p:GamePath=$game" '-p:PluginsPath='
@@ -45,12 +51,15 @@ try {
     } | ConvertTo-Json | Set-Content -LiteralPath $infoPath -Encoding utf8
 
     # Never overwrite existing assets or modify a published release.
-    gh release create $tag --repo $githubRepository --verify-tag --draft --prerelease `
-        --title "GraveyardKeepelago $tag" --notes 'Local tests and standalone DLL verification passed. GitHub workflow verification is pending.'
+    $releaseArguments = @('release', 'create', $Tag, '--repo', $githubRepository, '--verify-tag', '--draft',
+        '--latest=false', '--title', "GraveyardKeepelago $Tag", '--notes-file', $notesPath)
+    if ($Tag.Contains('-')) { $releaseArguments += '--prerelease' }
+    gh @releaseArguments
     if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed. Inspect any existing release before retrying; no assets were overwritten.' }
-    gh release upload $tag $dll $infoPath --repo $githubRepository
+    # Keep build-info.json local; the hosted workflow verifies the DLL's embedded commit and data.
+    gh release upload $Tag $dll --repo $githubRepository
     if ($LASTEXITCODE -ne 0) { throw 'Asset upload failed. Inspect the draft before retrying.' }
-    Write-Output "Draft uploaded. Wait for the beta release workflow, compare APWorld build-info.json, then review and publish both drafts."
+    Write-Output 'Draft uploaded. Wait for the release workflow, check the displayed data version, then review and publish.'
 } finally {
     Pop-Location
 }

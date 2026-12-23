@@ -1,18 +1,23 @@
-name: GraveyardKeepelago beta release
+name: GraveyardKeepelago release
 
 # A tag push waits for prepare-beta-release.ps1 to upload the tested single DLL.
 # Hosted runners do not have the proprietary game assemblies needed to build it.
 on:
   push:
     tags:
-      - 'v0.0.1-beta.1'
+      - 'v[0-9]*.[0-9]*.[0-9]*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (for example v0.0.2-beta.1 or v0.0.2)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: graveyard-keepelago-v0.0.1-beta.1
+  group: graveyard-keepelago-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -23,13 +28,22 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: v0.0.1-beta.1
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v6.0.2
         with:
-          ref: refs/tags/v0.0.1-beta.1
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           submodules: recursive
           persist-credentials: false
+      - uses: actions/setup-python@v6.2.0
+        with:
+          python-version: '3.13'
+      - name: Test release note conventions
+        run: python -m unittest discover -s .github/scripts -p test_release_notes.py
+      - name: Render release notes and validate version
+        id: notes
+        shell: pwsh
+        run: python .github/scripts/release_notes.py --component client --tag $env:RELEASE_TAG --output out/release-notes.md --github-output $env:GITHUB_OUTPUT
       - name: Test release preparation safeguards
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-prepare-beta-release.ps1
       - name: Require an existing draft and download locally tested assets
@@ -43,7 +57,7 @@ jobs:
                   $release = $json | ConvertFrom-Json
                   if (!$release.isDraft) { throw 'Published releases cannot be rebuilt.' }
                   $names = @($release.assets | ForEach-Object { $_.name })
-                  if ('GraveyardKeepelago.dll' -in $names -and 'build-info.json' -in $names) {
+                  if ('GraveyardKeepelago.dll' -in $names) {
                       $ready = $true
                       break
                   }
@@ -51,26 +65,29 @@ jobs:
               Start-Sleep -Seconds 10
           }
           if (!$ready) { throw 'No complete draft found within 10 minutes. Run scripts/prepare-beta-release.ps1 locally.' }
-          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir release --pattern GraveyardKeepelago.dll --pattern build-info.json
-          if ($LASTEXITCODE -ne 0) { throw 'Could not download both release assets.' }
+          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir release --pattern GraveyardKeepelago.dll
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the client DLL.' }
       - name: Verify release provenance, embedded data and single DLL
         shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.notes.outputs.version }}
         run: |
-          $info = Get-Content release/build-info.json -Raw | ConvertFrom-Json
           $commit = git rev-parse HEAD
           if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve release commit.' }
           $dataCommit = git -C External/GraveyardKeeperData rev-parse HEAD
           if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve shared-data commit.' }
           $dataVersion = (Get-Content External/GraveyardKeeperData/manifest.json -Raw | ConvertFrom-Json).data_version
           $hash = (Get-FileHash release/GraveyardKeepelago.dll -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($info.tag -ne $env:RELEASE_TAG -or $info.commit -ne $commit -or
-              $info.shared_data_commit -ne $dataCommit -or $info.data_version -ne $dataVersion -or
-              $info.sha256 -ne $hash -or $dataVersion -le 0) {
-              throw 'Release assets do not match the tag, shared data or recorded SHA256.'
+          if (($dataVersion -isnot [int] -and $dataVersion -isnot [long]) -or $dataVersion -le 0) {
+              throw 'Invalid shared-data version.'
           }
           $assembly = [Reflection.Assembly]::LoadFile((Resolve-Path release/GraveyardKeepelago.dll).Path)
           if ($assembly.GetName().Name -ne 'GraveyardKeepelago' -or
-              $assembly.GetName().Version.ToString() -ne '0.0.1.0') { throw 'Unexpected client assembly.' }
+              $assembly.GetName().Version.ToString() -ne "$($env:RELEASE_VERSION).0") { throw 'Unexpected client assembly.' }
+          $versionInfo = @($assembly.GetCustomAttributes([Reflection.AssemblyInformationalVersionAttribute], $false))
+          if ($versionInfo.Count -ne 1 -or $versionInfo[0].InformationalVersion -ne "$($env:RELEASE_VERSION)+$commit") {
+              throw 'The client DLL was not built from the tagged release commit.'
+          }
           $merged = @('Archipelago.MultiClient.Net', 'KaitoKid.ArchipelagoUtilities.Net', 'KaitoKid.Utilities.Interfaces')
           foreach ($reference in $assembly.GetReferencedAssemblies()) {
               if ($reference.Name -in $merged) { throw "Dependency was not merged: $($reference.Name)" }
@@ -101,19 +118,26 @@ jobs:
                   $memory.Dispose()
               }
           }
-      - name: Prepare beta release notes
+          [ordered]@{
+              tag = $env:RELEASE_TAG
+              commit = $commit
+              shared_data_commit = $dataCommit
+              data_version = $dataVersion
+              sha256 = $hash
+          } | ConvertTo-Json | Set-Content out/build-info.json -Encoding utf8
+      - name: Store internal build information
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: client-build-info-${{ env.RELEASE_TAG }}
+          path: out/build-info.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Prepare release notes
         uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
         with:
-          tag_name: v0.0.1-beta.1
-          name: GraveyardKeepelago v0.0.1-beta.1
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: GraveyardKeepelago ${{ env.RELEASE_TAG }}
           draft: true
-          prerelease: true
+          prerelease: ${{ steps.notes.outputs.prerelease == 'true' }}
           make_latest: 'false'
-          body: |
-            First beta of the Graveyard Keeper Archipelago client.
-
-            Install BepInEx 5.x x64 and start the game once. Close it, then place
-            GraveyardKeepelago.dll in BepInEx/plugins. The DLL includes its Archipelago dependencies.
-
-            Use with [Graveyard Keeper APWorld v0.0.1-beta.1](https://github.com/SonOfTheRocks/GraveyardKeeper_APWorld/releases/tag/v0.0.1-beta.1).
-            Compare build-info.json in both releases: shared_data_commit and data_version must match.
+          body_path: out/release-notes.md
