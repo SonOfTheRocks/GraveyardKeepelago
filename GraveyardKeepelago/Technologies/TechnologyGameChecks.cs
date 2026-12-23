@@ -16,12 +16,15 @@ internal sealed class TechnologyGameChecks
     private readonly HashSet<string> _crafts = new(StringComparer.Ordinal);
     private readonly HashSet<string> _works = new(StringComparer.Ordinal);
     private readonly HashSet<string> _perks = new(StringComparer.Ordinal);
+    private readonly string[] _campfireTechnologies;
 
     public TechnologyGameChecks(LocationTriggerService locations, TechnologyCatalog catalog,
         IEnumerable<ClientContractItem> enabledItems, IEnumerable<string> technologyScripts)
     {
         _locations = locations;
         _catalog = catalog;
+        _campfireTechnologies = catalog.Definitions.Where(entry => entry.Value.CampfireResearch)
+            .Select(entry => entry.Key).ToArray();
         _scripts = new HashSet<string>(technologyScripts, StringComparer.Ordinal);
 
         foreach (var item in enabledItems)
@@ -74,6 +77,27 @@ internal sealed class TechnologyGameChecks
         _locations.HandleTechnologyResearch(technologyID);
         complete();
         return true;
+    }
+
+    // All three ending technologies use the same saved AP location.
+    private bool CompletedCampStory => _locations.HasCheckedTechnologyReward("Persistence");
+
+    internal bool CanReflectAtCampfire()
+        => CompletedCampStory && _campfireTechnologies.Any(_locations.HasUncheckedTechnologyResearch);
+
+    internal void ReflectAtCampfire(Func<string, Action> prepareResearch)
+    {
+        if (!CompletedCampStory)
+            return;
+
+        foreach (var id in _campfireTechnologies.Where(_locations.HasUncheckedTechnologyResearch))
+        {
+            var complete = prepareResearch(id);
+            if (complete == null)
+                continue;
+            _locations.HandleTechnologyResearch(id);
+            complete();
+        }
     }
 
     public bool ShouldSuppressScriptCraft(string graph, string craftID)

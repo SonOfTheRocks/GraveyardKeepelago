@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -126,6 +126,7 @@ namespace GraveyardKeepelago
                 _saveChecksHarmony.CreateClassProcessor(typeof(StopPlayingSaveChecksPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(BuyTechnologyCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(UnlockTechnologyCheckPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(CampfireResearchPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(RecipeBookUseCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(RecipeBookDialogCheckPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(TechnologyTreeDrawScope)).Patch();
@@ -190,6 +191,7 @@ namespace GraveyardKeepelago
             _journalWindow?.Update();
             UpdateItemNotifications();
             UpdateTechnologyPreviews();
+            CampfireResearchPatch.UpdatePrompt();
             if (!IsInGame) return;
             if (IsGameReadyForGoals())
                 _archipelago?.UpdateGoalCompletion(Time.unscaledTime);
