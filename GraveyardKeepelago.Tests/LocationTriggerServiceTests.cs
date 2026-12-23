@@ -11,6 +11,26 @@ namespace GraveyardKeepelago.Tests;
 
 public class LocationTriggerServiceTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BishopToolAccessAndDonationFallbackReportTheSameCheckOnce(bool currentIntroFirst)
+    {
+        var contract = ClientContractLoader.LoadDefault();
+        var name = contract.Locations["LOCATION_TUTORIAL_REWARD_TALK_TO_BISHOP_3"].Name;
+        var identity = ("bishop-test", 0, 1);
+        var checks = SaveBoundLocationChecks.Bind(new List<string>(), identity,
+            new Dictionary<string, long> { [name] = 25 }, newSave: true);
+        var sent = new List<long[]>();
+        checks.Connect(identity, sent.Add);
+        var service = new LocationTriggerService(checks, new LocationTriggerRegistry(contract, [name]));
+        void Current() => Assert.False(service.HandleFlowNode("npc_bishop", 162, "Flow_SetPlayerParam"));
+        void Fallback() => Assert.True(service.HandleFlowNode("donat_box", 10, "Flow_DropItem"));
+        if (currentIntroFirst) { Current(); Fallback(); }
+        else { Fallback(); Current(); }
+        Assert.Equal([25L], Assert.Single(sent));
+    }
+
     [Fact]
     public void RegistryAcceptsEveryEmbeddedTriggerAndMatchesDirectRelationRewards()
     {
