@@ -8,6 +8,29 @@ namespace GraveyardKeepelago.Tests;
 
 public class QuestFlowChecksTests
 {
+    [Theory]
+    [InlineData(215, "Flow_LockTeleports", true)]
+    [InlineData(220, "Flow_TimeEnable", false)]
+    public void FirstSermonRestrictionsContinueWithoutReportingTheSermonReward(int node, string type, bool enable)
+    {
+        var checks = new QuestFlowChecks();
+        var (service, checker) = CreateSlot("First sermon", Trigger("flow_quest_reward", 26));
+        checks.StartSlot(service);
+        var continued = 0;
+        FlowHandler vanilla = _ => throw new InvalidOperationException("The tutorial restriction should be skipped.");
+        var output = checks.Wrap(vanilla, vanilla, null, "npc_bishop", node - 1, null, node, type,
+            handleAccess: _ =>
+            {
+                if (!GameModifications.FirstSermonAccessPolicy.SkipTutorialRestriction(true, "npc_bishop", node, type, enable))
+                    return false;
+                continued++;
+                return true;
+            });
+        output(Flow.New);
+        Assert.Equal(1, continued);
+        checker.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public void CallbackFallsBackToVanillaAfterItsSaveStopsBeingCurrent()
     {
