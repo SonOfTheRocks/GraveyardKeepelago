@@ -8,12 +8,12 @@ namespace GraveyardKeepelago.Tests;
 public sealed class TechnologyRewardDialogTests
 {
     private const string Book = "Simple and Tasty - Unlock 1";
-    private const string Quest = "Tutorial - Enter Morgue with Corpse";
+    private const string Quest = "First Slice - Unlock 1";
     private static readonly Dictionary<string, long> Active = new()
     {
-        [Book] = 30, [Quest] = 40, ["Hardspares - Unlock 1"] = 50,
+        [Book] = 30, [Quest] = 40, ["First Slice - Unlock 2"] = 41, ["First Slice - Unlock 3"] = 42,
+        ["Hardspares - Unlock 1"] = 50,
         ["Important Parts - Unlock 1"] = 60, ["Important Parts - Unlock 2"] = 61, ["Important Parts - Unlock 3"] = 62,
-        ["Farmer - Ask about farming"] = 70,
         ["Vegetable Dishes - Unlock 1"] = 71, ["Vegetable Dishes - Unlock 2"] = 72, ["Vegetable Dishes - Unlock 3"] = 73,
     };
     private static IReadOnlyDictionary<long, RewardPlacement> Results(string recipient = "René") =>
@@ -39,7 +39,8 @@ public sealed class TechnologyRewardDialogTests
         Assert.Equal(forced && !reveal && !pseudotech && !sharedGrant, dialog.IsTracked);
         Assert.Equal(dialog.IsTracked, dialog.ShowRewardHeading);
         if (dialog.IsTracked)
-            Assert.Equal(book ? Book : Quest, Assert.Single(dialog.Rows(feed)).Description);
+            Assert.Equal(book ? [Book] : new[] { Quest, "First Slice - Unlock 2", "First Slice - Unlock 3" },
+                dialog.Rows(feed).Select(row => row.Description));
         else
             Assert.Empty(dialog.Rows(feed));
     }
@@ -82,7 +83,7 @@ public sealed class TechnologyRewardDialogTests
         Assert.Equal("Crème 30", row.Placement.Item);
         dialog.Clear();
         dialog.Open(feed, "First slice", null!, true, false, false, false);
-        Assert.Equal("Crème 40", Assert.Single(dialog.Rows(feed)).Name);
+        Assert.Equal(new[] { "Crème 40", "Crème 41", "Crème 42" }, dialog.Rows(feed).Select(row => row.Name));
         Assert.False(feed.Update(2));
         Assert.Equal(1, calls);
     }
@@ -148,7 +149,7 @@ public sealed class TechnologyRewardDialogTests
         var old = new TaskCompletionSource<IReadOnlyDictionary<long, RewardPlacement>>();
         var feed = Feed(_ => old.Task);
         var dialog = new TechnologyRewardDialog();
-        dialog.Open(feed, "First slice", null!, true, false, false, false);
+        dialog.Open(feed, "2min", "recipe_2min", true, false, false, false);
         feed.Update(0);
         dialog.MarkRendered(feed);
         Assert.True(dialog.NeedsRefresh(null!));
@@ -163,7 +164,7 @@ public sealed class TechnologyRewardDialogTests
         dialog.Clear();
         Assert.False(dialog.IsTracked);
         Assert.Empty(dialog.Rows(feed));
-        dialog.Open(newFeed, "First slice", null!, true, false, false, false);
+        dialog.Open(newFeed, "2min", "recipe_2min", true, false, false, false);
         Assert.Contains("New slot", Assert.Single(dialog.Rows(newFeed)).Description);
     }
 
@@ -190,7 +191,7 @@ public sealed class TechnologyRewardDialogTests
     }
 
     [Theory]
-    [InlineData("First slice", null, 4)]
+    [InlineData("First slice", null, 3)]
     [InlineData("2min", "recipe_2min", 3)]
     public void RewardDialogShowsEveryActiveCheck(string technology, string? book, int count)
     {
@@ -230,14 +231,14 @@ public sealed class TechnologyRewardDialogTests
         Assert.True(checks.TryUnlock("2min", false, () => Complete("2min")));
         Assert.Equal(1, effects);
         dialog.Open(feed, "First slice", null!, true, false, false, false);
-        Assert.Single(dialog.Rows(feed));
+        Assert.Equal(3, dialog.Rows(feed).Count);
         Assert.Single(sent);
         Assert.DoesNotContain("First slice", researched);
-        // The quest's native OK path, not its preview, still reports its check.
+        // The quest's native OK path reports the research checks.
         Assert.True(checks.TryUnlock("First slice", false, () => Complete("First slice")));
         Assert.Equal(2, effects);
-        Assert.Equal([40L], sent.Last());
-        Assert.Single(dialog.Rows(feed));
+        Assert.Equal([40L, 41L, 42L], sent.Last());
+        Assert.Equal(3, dialog.Rows(feed).Count);
         Assert.Equal(2, sent.Count);
     }
 }

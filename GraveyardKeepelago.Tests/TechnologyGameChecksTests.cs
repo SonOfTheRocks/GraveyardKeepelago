@@ -10,68 +10,9 @@ namespace GraveyardKeepelago.Tests;
 public sealed class TechnologyGameChecksTests
 {
     [Fact]
-    public void CampfireIsUnavailableWhenTheDlcChecksAreInactive()
-    {
-        var (checks, sent) = BindOnline(new Dictionary<string, long> { [Book] = 30 });
-        Assert.False(checks.TryUnlock("Persistence", purchased: false, () => { }));
-        Assert.False(checks.CanReflectAtCampfire());
-        checks.ReflectAtCampfire(_ => throw new InvalidOperationException());
-        Assert.Empty(sent);
-    }
-
-    [Theory]
-    [InlineData("Persistence", false)]
-    [InlineData("Industriousness", false)]
-    [InlineData("Eloquence", false)]
-    [InlineData("Eloquence", true)]
-    public void CampfireAfterAnyEndingReportsOnlyTheOriginalThreeChecksPerMissingTechnology(
-        string ending, bool readBookBeforeEnding)
-    {
-        var catalog = TechnologyCatalog.LoadDefault();
-        var eligible = catalog.Definitions.Where(entry => entry.Value.CampfireResearch).ToArray();
-        Assert.Equal(20, eligible.Length);
-        var endingLocation = ClientContractLoader.LoadDefault().Locations["LOCATION_GAME_OF_CRONE_REWARD_COMPLETE_STORY"].Name;
-        var unrelated = catalog.Definitions["tech_bag_universal"].Locations;
-        var active = eligible.SelectMany(entry => entry.Value.Locations).Concat(unrelated).Append(endingLocation)
-            .Select((name, index) => (name, id: (long)index + 1)).ToDictionary(pair => pair.name, pair => pair.id);
-        var (checks, sent) = BindOnline(active);
-        var completed = new List<string>();
-        Action Prepare(string id) => () => completed.Add(id);
-
-        Assert.False(checks.CanReflectAtCampfire());
-        checks.ReflectAtCampfire(Prepare);
-        Assert.Empty(sent);
-
-        if (readBookBeforeEnding)
-        {
-            var cooked = catalog.Definitions["Vegetable set"];
-            Assert.True(checks.TryUseRecipeBook(cooked.RecipeItem, "Vegetable set", () => { }));
-            Assert.Equal(cooked.Locations.Select(name => active[name]).Order(), Assert.Single(sent));
-            sent.Clear();
-        }
-
-        Assert.True(checks.TryUnlock(ending, purchased: false, () => { }));
-        Assert.Equal([active[endingLocation]], Assert.Single(sent));
-        sent.Clear();
-
-        Assert.True(checks.CanReflectAtCampfire());
-        checks.ReflectAtCampfire(Prepare);
-        var missing = eligible.Where(entry => !readBookBeforeEnding || entry.Key != "Vegetable set").ToArray();
-        Assert.Equal(missing.Select(entry => entry.Key), completed);
-        Assert.Equal(missing.Length, sent.Count);
-        for (var index = 0; index < missing.Length; index++)
-            Assert.Equal(missing[index].Value.Locations.Select(name => active[name]).Order(), sent[index]);
-        Assert.False(checks.CanReflectAtCampfire());
-        checks.ReflectAtCampfire(Prepare);
-        Assert.Equal(missing.Length, completed.Count);
-        Assert.Equal(missing.Length, sent.Count);
-    }
-
-    [Fact]
     public void ReceivedTechnologyCompletesWithoutReportingItsQuestCheck()
     {
-        var questName = ClientContractLoader.LoadDefault().Locations[Quest].Name;
-        var (checks, sent) = BindOnline(new Dictionary<string, long> { [questName] = 40 });
+        var (checks, sent) = BindOnline(new Dictionary<string, long> { ["First Slice - Unlock 1"] = 40 });
         var researched = new List<string>();
         var effects = 0;
         void Complete() => checks.Complete("First slice", researched, () => effects++);
@@ -88,7 +29,6 @@ public sealed class TechnologyGameChecksTests
     }
 
     private const string Book = "Simple and Tasty - Unlock 1";
-    private const string Quest = "LOCATION_TUTORIAL_REWARD_ENTER_MORGUE_WITH_CORPSE";
     private static readonly (string, int, int) Identity = ("seed", 0, 1);
 
     [Fact]
@@ -154,25 +94,6 @@ public sealed class TechnologyGameChecksTests
         Assert.Equal(["2min"], researched);
     }
 
-    [Fact]
-    public void QuestUnlockReportsTheQuestRewardAndThreeResearchChecks()
-    {
-        var questName = ClientContractLoader.LoadDefault().Locations[Quest].Name;
-        var (checks, sent) = BindOnline(new Dictionary<string, long>
-        {
-            [questName] = 40,
-            ["First Slice - Unlock 1"] = 41,
-            ["First Slice - Unlock 2"] = 42,
-            ["First Slice - Unlock 3"] = 43,
-        });
-        var researched = new List<string>();
-
-        Assert.True(checks.TryUnlock("First slice", purchased: false,
-            () => checks.Complete("First slice", researched, () => Assert.Contains("First slice", researched))));
-        Assert.Equal(["First slice"], researched);
-        Assert.Equal([40L, 41L, 42L, 43L], Assert.Single(sent));
-    }
-
     [Theory]
     [InlineData("Jelly", "Jelly - Unlock", 3)]
     [InlineData("Garden beds", "Garden Beds - Unlock", 3)]
@@ -189,6 +110,64 @@ public sealed class TechnologyGameChecksTests
         Assert.True(checks.TryUnlock(technology, purchased: false, () => { }));
         Assert.True(checks.TryUnlock(technology, purchased: false, () => { }));
         Assert.Equal(active.Values.ToArray(), Assert.Single(sent));
+    }
+
+    [Theory]
+    [InlineData("Persistence", false)]
+    [InlineData("Industriousness", false)]
+    [InlineData("Eloquence", false)]
+    [InlineData("Eloquence", true)]
+    public void CampfireAfterAnyEndingReportsOnlyTheOriginalThreeChecksPerMissingTechnology(
+        string ending, bool readBookBeforeEnding)
+    {
+        var catalog = TechnologyCatalog.LoadDefault();
+        var eligible = catalog.Definitions.Where(entry => entry.Value.CampfireResearch).ToArray();
+        Assert.Equal(20, eligible.Length);
+        var endingLocation = ClientContractLoader.LoadDefault().Locations["LOCATION_GAME_OF_CRONE_REWARD_COMPLETE_STORY"].Name;
+        var unrelated = catalog.Definitions["tech_bag_universal"].Locations;
+        var active = eligible.SelectMany(entry => entry.Value.Locations).Concat(unrelated).Append(endingLocation)
+            .Select((name, index) => (name, id: (long)index + 1)).ToDictionary(pair => pair.name, pair => pair.id);
+        var (checks, sent) = BindOnline(active);
+        var completed = new List<string>();
+        Action Prepare(string id) => () => completed.Add(id);
+
+        Assert.False(checks.CanReflectAtCampfire());
+        checks.ReflectAtCampfire(Prepare);
+        Assert.Empty(sent);
+
+        if (readBookBeforeEnding)
+        {
+            var cooked = catalog.Definitions["Vegetable set"];
+            Assert.True(checks.TryUseRecipeBook(cooked.RecipeItem, "Vegetable set", () => { }));
+            Assert.Equal(cooked.Locations.Select(name => active[name]).Order(), Assert.Single(sent));
+            sent.Clear();
+        }
+
+        Assert.True(checks.TryUnlock(ending, purchased: false, () => { }));
+        Assert.Equal([active[endingLocation]], Assert.Single(sent));
+        sent.Clear();
+
+        Assert.True(checks.CanReflectAtCampfire());
+        checks.ReflectAtCampfire(Prepare);
+        var missing = eligible.Where(entry => !readBookBeforeEnding || entry.Key != "Vegetable set").ToArray();
+        Assert.Equal(missing.Select(entry => entry.Key), completed);
+        Assert.Equal(missing.Length, sent.Count);
+        for (var index = 0; index < missing.Length; index++)
+            Assert.Equal(missing[index].Value.Locations.Select(name => active[name]).Order(), sent[index]);
+        Assert.False(checks.CanReflectAtCampfire());
+        checks.ReflectAtCampfire(Prepare);
+        Assert.Equal(missing.Length, completed.Count);
+        Assert.Equal(missing.Length, sent.Count);
+    }
+
+    [Fact]
+    public void CampfireIsUnavailableWhenTheDlcChecksAreInactive()
+    {
+        var (checks, sent) = BindOnline(new Dictionary<string, long> { [Book] = 30 });
+        Assert.False(checks.TryUnlock("Persistence", purchased: false, () => { }));
+        Assert.False(checks.CanReflectAtCampfire());
+        checks.ReflectAtCampfire(_ => throw new InvalidOperationException());
+        Assert.Empty(sent);
     }
 
     [Theory]
@@ -243,7 +222,10 @@ public sealed class TechnologyGameChecksTests
     [InlineData("French cuisine", "The Village - Look at Eggs", "Egg Dishes")]
     [InlineData("Gathering", "Gerry Reward - Come back from the village (1)", "Gathering")]
     [InlineData("Bread", "Gerry Reward - Come back from the village (2)", "Bread")]
-    public void ResearchDialogueReportsItsOwnCheckAndAllThreeResearchChecksTogether(
+    [InlineData("First slice", "Tutorial - Enter Morgue with Corpse", "First Slice")]
+    [InlineData("Grave plate", "Tutorial - Talk to Bishop (1)", "Humble Marker")]
+    [InlineData("Iron", "Krezvold Reward - Ask about metal ore", "Iron")]
+    public void ResearchOnlyDialogueReportsExactlyTheThreeResearchChecks(
         string technology, string dialogue, string research)
     {
         var (checks, sent) = BindOnline(new Dictionary<string, long>
@@ -262,7 +244,7 @@ public sealed class TechnologyGameChecksTests
         Assert.True(checks.TryUnlock(technology, purchased: false, Complete));
         Assert.True(checks.TryUnlock(technology, purchased: false, Complete));
 
-        Assert.Equal([20L, 21L, 22L, 23L], Assert.Single(sent));
+        Assert.Equal([21L, 22L, 23L], Assert.Single(sent));
         Assert.Equal([technology], researched);
         Assert.Equal(1, effects);
     }

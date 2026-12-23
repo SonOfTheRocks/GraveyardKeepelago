@@ -135,9 +135,9 @@ public class LocationTriggerServiceTests
     [Fact]
     public void ForcedTechnologyRewardDialogCanCheckTheLocation()
     {
-        var (service, checker, names) = ForEmbedded("LOCATION_TUTORIAL_REWARD_ENTER_MORGUE_WITH_CORPSE");
+        var (service, checker, names) = ForEmbedded("LOCATION_GAME_OF_CRONE_REWARD_COMPLETE_STORY");
 
-        Assert.True(service.HandleTechnologyDialog("First slice", true, false, false));
+        Assert.True(service.HandleTechnologyDialog("Persistence", true, false, false));
         Assert.Equal(names, checker.Checked);
     }
 
@@ -162,18 +162,17 @@ public class LocationTriggerServiceTests
     }
 
     [Theory]
-    [InlineData("First slice", "LOCATION_TUTORIAL_REWARD_ENTER_MORGUE_WITH_CORPSE")]
-    [InlineData("Grave plate", "LOCATION_TUTORIAL_REWARD_TALK_TO_BISHOP_1")]
-    [InlineData("Iron", "LOCATION_KREZVOLD_REWARD_ASK_ABOUT_METAL_ORE")]
-    public void QuestTechnologiesReportTheQuestCheckAndThreeResearchChecks(string technology, string rewardKey)
+    [InlineData("First slice")]
+    [InlineData("Grave plate")]
+    [InlineData("Iron")]
+    public void QuestTechnologiesReportOnlyTheirThreeResearchChecks(string technology)
     {
-        var reward = ClientContractLoader.LoadDefault().Locations[rewardKey].Name;
         var checker = new RecordingChecker();
         var research = TechnologyCatalog.LoadDefault().Definitions[technology].Locations;
-        var service = ForResearch(checker, [reward, .. research]);
+        var service = ForResearch(checker, research);
 
         Assert.True(service.HandleQuestResearch(technology));
-        Assert.Equal([reward, .. research], checker.Checked);
+        Assert.Equal(research, checker.Checked);
         Assert.Equal(1, checker.BatchCount);
     }
 
@@ -217,15 +216,16 @@ public class LocationTriggerServiceTests
     }
 
     [Theory]
-    [InlineData("First slice", false, false, false)]
-    [InlineData("First slice", true, true, false)]
-    [InlineData("First slice", true, false, true)]
+    [InlineData("Persistence", false, false, false)]
+    [InlineData("Persistence", true, true, false)]
+    [InlineData("Persistence", true, false, true)]
+    [InlineData("First slice", true, false, false)]
     [InlineData("Unmapped technology", true, false, false)]
     [InlineData(null, true, false, false)]
     public void OtherTechnologyDialogsKeepTheirVanillaBehavior(
         string? technology, bool forcedUnlock, bool revealTech, bool pseudotech)
     {
-        var (service, checker, _) = ForEmbedded("LOCATION_TUTORIAL_REWARD_ENTER_MORGUE_WITH_CORPSE");
+        var (service, checker, _) = ForEmbedded("LOCATION_GAME_OF_CRONE_REWARD_COMPLETE_STORY");
 
         Assert.False(service.HandleTechnologyDialog(technology!, forcedUnlock, revealTech, pseudotech));
         Assert.Empty(checker.Checked);
