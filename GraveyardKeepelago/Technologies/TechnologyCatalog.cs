@@ -17,6 +17,7 @@ public sealed class TechnologyDefinition
     [JsonProperty("quest_reward")] public string QuestReward { get; set; }
     [JsonProperty("quest_unlock")] public bool QuestUnlock { get; set; }
     [JsonProperty("manual_research")] public bool ManualResearch { get; set; }
+    [JsonProperty("campfire_research")] public bool CampfireResearch { get; set; }
 
     internal bool AllowsManualResearch => RecipeItem == null && QuestReward == null && (!QuestUnlock || ManualResearch);
 
@@ -36,6 +37,7 @@ public sealed class TechnologyCatalog
                 entry.Value.QuestReward != null && string.IsNullOrWhiteSpace(entry.Value.QuestReward) ||
                 entry.Value.QuestReward != null && (entry.Value.RecipeItem != null || entry.Value.QuestUnlock) ||
                 entry.Value.ManualResearch && (!entry.Value.QuestUnlock || entry.Value.RecipeItem != null) ||
+                entry.Value.CampfireResearch && (entry.Value.DLC != "GAME_OF_CRONE" || entry.Value.QuestReward != null) ||
                 entry.Value.Parents == null || entry.Value.Parents.Any(parent => parent == entry.Key || !definitions.ContainsKey(parent))) ||
             definitions.Values.SelectMany(definition => definition.Locations).Distinct().Count() !=
                 definitions.Values.Sum(definition => definition.Locations.Length))

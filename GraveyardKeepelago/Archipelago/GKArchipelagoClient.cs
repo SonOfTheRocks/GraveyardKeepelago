@@ -253,7 +253,8 @@ namespace GraveyardKeepelago.Archipelago
                 var catalog = TechnologyCatalog.LoadDefault();
                 var registry = new LocationTriggerRegistry(contract, active.Keys, catalog);
                 var saveChecks = SaveBoundLocationChecks.Bind(save.unlocked_phrases, GetIdentity(session), active, newSave, Logger.LogInfo);
-                var triggers = new LocationTriggerService(saveChecks, registry, Logger.LogInfo);
+                var triggers = new LocationTriggerService(saveChecks, registry, Logger.LogInfo,
+                    name => saveChecks.Progress.Data.Checks.Contains(name));
                 var enabledItems = contract.Items.Values.Where(item => connection.Slot.DLCs.IsContentEnabled(item.DLC)).ToArray();
                 _technologyChecks = new TechnologyGameChecks(triggers, catalog, enabledItems,
                     GameBalance.me.techs_data.Select(tech => tech.flowscript).Where(script => !string.IsNullOrEmpty(script)));

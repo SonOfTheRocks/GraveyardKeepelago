@@ -33,20 +33,23 @@ internal static class UnlockTechnologyCheckPatch
 
         var tech = GameBalance.me.GetData<TechDefinition>(tech_id);
         return tech == null || !checks.TryUnlock(tech_id, BuyTechnologyCheckPatch.IsPurchase(__instance, tech_id),
-            () => checks.Complete(tech_id, __instance.unlocked_techs, () =>
-            {
-                if (tech.hidden) __instance.RevealHiddenTech(tech_id);
-                if (tech.invisible) __instance.MakeVisibleInvisibleTech(tech_id);
-                foreach (var id in checks.GetCrafts(tech.crafts)) __instance.UnlockCraft(id);
-                foreach (var id in checks.GetWorks(tech.works))
-                    if (!__instance.unlocked_works.Contains(id)) __instance.unlocked_works.Add(id);
-                foreach (var id in tech.phrases) __instance.UnlockPhrase(TechnologyGameChecks.Canonical(id));
-                foreach (var id in checks.GetPerks(tech.perks)) __instance.UnlockPerk(id);
-                if (!ItemProcessor.IsApplyingItem && !string.IsNullOrEmpty(tech.flowscript))
-                    GS.RunFlowScript(tech.flowscript);
-                Stats.DesignEvent("Tech:" + tech_id);
-            }), ItemProcessor.IsApplyingItem);
+            () => CompleteResearch(__instance, checks, tech_id, tech), ItemProcessor.IsApplyingItem);
     }
+
+    internal static void CompleteResearch(GameSave save, TechnologyGameChecks checks, string id, TechDefinition tech)
+        => checks.Complete(id, save.unlocked_techs, () =>
+        {
+            if (tech.hidden) save.RevealHiddenTech(id);
+            if (tech.invisible) save.MakeVisibleInvisibleTech(id);
+            foreach (var craft in checks.GetCrafts(tech.crafts)) save.UnlockCraft(craft);
+            foreach (var work in checks.GetWorks(tech.works))
+                if (!save.unlocked_works.Contains(work)) save.unlocked_works.Add(work);
+            foreach (var phrase in tech.phrases) save.UnlockPhrase(TechnologyGameChecks.Canonical(phrase));
+            foreach (var perk in checks.GetPerks(tech.perks)) save.UnlockPerk(perk);
+            if (!ItemProcessor.IsApplyingItem && !string.IsNullOrEmpty(tech.flowscript))
+                GS.RunFlowScript(tech.flowscript);
+            Stats.DesignEvent("Tech:" + id);
+        });
 }
 
 [HarmonyPatch(typeof(Item), nameof(Item.UseItem))]

@@ -18,12 +18,15 @@ public sealed class LocationTriggerService
     private readonly ILocationChecker _locationChecker;
     private readonly LocationTriggerRegistry _registry;
     private readonly DiagnosticLog _diagnostics;
+    private readonly Func<string, bool> _isChecked;
 
-    public LocationTriggerService(ILocationChecker locationChecker, LocationTriggerRegistry registry, Action<string> logInfo = null)
+    public LocationTriggerService(ILocationChecker locationChecker, LocationTriggerRegistry registry,
+        Action<string> logInfo = null, Func<string, bool> isChecked = null)
     {
         _locationChecker = locationChecker ?? throw new ArgumentNullException(nameof(locationChecker));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _diagnostics = new DiagnosticLog(logInfo);
+        _isChecked = isChecked ?? (_ => false);
     }
 
     public FlowRewardSuppression HandleFlowChoice(string graph, int nodeID, int answerIndex)
@@ -65,6 +68,10 @@ public sealed class LocationTriggerService
             "quest-research:" + technologyID);
 
     internal bool HasTechnologyResearch(string technologyID) => _registry.GetTechnologyResearch(technologyID).Count > 0;
+    internal bool HasUncheckedTechnologyResearch(string technologyID)
+        => _registry.GetTechnologyResearch(technologyID).Any(match => !_isChecked(match.LocationName));
+    internal bool HasCheckedTechnologyReward(string technologyID)
+        => _registry.GetTechnology(technologyID).Any(match => _isChecked(match.LocationName));
     public void HandleTechnologyResearch(string technologyID) => Check(_registry.GetTechnologyResearch(technologyID), "research:" + technologyID);
 
     public bool HandleTechnologyDialog(string technologyID, bool forcedUnlock, bool revealTech, bool pseudotech)
