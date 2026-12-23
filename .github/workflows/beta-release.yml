@@ -1,0 +1,119 @@
+name: GraveyardKeepelago beta release
+
+# A tag push waits for prepare-beta-release.ps1 to upload the tested single DLL.
+# Hosted runners do not have the proprietary game assemblies needed to build it.
+on:
+  push:
+    tags:
+      - 'v0.0.1-beta.1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: graveyard-keepelago-v0.0.1-beta.1
+  cancel-in-progress: false
+
+jobs:
+  verify-and-prepare:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: v0.0.1-beta.1
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          ref: refs/tags/v0.0.1-beta.1
+          submodules: recursive
+          persist-credentials: false
+      - name: Test release preparation safeguards
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-prepare-beta-release.ps1
+      - name: Require an existing draft and download locally tested assets
+        shell: pwsh
+        run: |
+          # A tag push starts this job before the local script uploads its assets.
+          $ready = $false
+          for ($attempt = 0; $attempt -lt 60; $attempt++) {
+              $json = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,assets 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                  $release = $json | ConvertFrom-Json
+                  if (!$release.isDraft) { throw 'Published releases cannot be rebuilt.' }
+                  $names = @($release.assets | ForEach-Object { $_.name })
+                  if ('GraveyardKeepelago.dll' -in $names -and 'build-info.json' -in $names) {
+                      $ready = $true
+                      break
+                  }
+              }
+              Start-Sleep -Seconds 10
+          }
+          if (!$ready) { throw 'No complete draft found within 10 minutes. Run scripts/prepare-beta-release.ps1 locally.' }
+          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir release --pattern GraveyardKeepelago.dll --pattern build-info.json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download both release assets.' }
+      - name: Verify release provenance, embedded data and single DLL
+        shell: pwsh
+        run: |
+          $info = Get-Content release/build-info.json -Raw | ConvertFrom-Json
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve release commit.' }
+          $dataCommit = git -C External/GraveyardKeeperData rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve shared-data commit.' }
+          $dataVersion = (Get-Content External/GraveyardKeeperData/manifest.json -Raw | ConvertFrom-Json).data_version
+          $hash = (Get-FileHash release/GraveyardKeepelago.dll -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($info.tag -ne $env:RELEASE_TAG -or $info.commit -ne $commit -or
+              $info.shared_data_commit -ne $dataCommit -or $info.data_version -ne $dataVersion -or
+              $info.sha256 -ne $hash -or $dataVersion -le 0) {
+              throw 'Release assets do not match the tag, shared data or recorded SHA256.'
+          }
+          $assembly = [Reflection.Assembly]::LoadFile((Resolve-Path release/GraveyardKeepelago.dll).Path)
+          if ($assembly.GetName().Name -ne 'GraveyardKeepelago' -or
+              $assembly.GetName().Version.ToString() -ne '0.0.1.0') { throw 'Unexpected client assembly.' }
+          $merged = @('Archipelago.MultiClient.Net', 'KaitoKid.ArchipelagoUtilities.Net', 'KaitoKid.Utilities.Interfaces')
+          foreach ($reference in $assembly.GetReferencedAssemblies()) {
+              if ($reference.Name -in $merged) { throw "Dependency was not merged: $($reference.Name)" }
+          }
+          $shared = (Resolve-Path External/GraveyardKeeperData).Path
+          $files = @('manifest.json', 'item_grants.json', 'locations.json', 'quest_reward_triggers.json', 'technologies.json')
+          $files += Get-ChildItem "$shared/items" -Filter '*.json' -Recurse | ForEach-Object {
+              [IO.Path]::GetRelativePath($shared, $_.FullName).Replace('\', '/')
+          }
+          # MSBuild RecursiveDir uses backslashes in Windows resource names.
+          $resourceNames = @{}
+          foreach ($name in $assembly.GetManifestResourceNames()) {
+              $resourceNames[$name.Replace('\', '/')] = $name
+          }
+          foreach ($file in $files) {
+              $resourceName = $resourceNames["GraveyardKeepelago.Data/$file"]
+              if (!$resourceName) { throw "Missing embedded shared data: $file" }
+              $stream = $assembly.GetManifestResourceStream($resourceName)
+              if (!$stream) { throw "Missing embedded shared data: $file" }
+              $memory = [IO.MemoryStream]::new()
+              try {
+                  $stream.CopyTo($memory)
+                  $embedded = [Convert]::ToBase64String($memory.ToArray())
+                  $expected = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $shared $file)))
+                  if ($embedded -cne $expected) { throw "Embedded data differs from the tag: $file" }
+              } finally {
+                  $stream.Dispose()
+                  $memory.Dispose()
+              }
+          }
+      - name: Prepare beta release notes
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+        with:
+          tag_name: v0.0.1-beta.1
+          name: GraveyardKeepelago v0.0.1-beta.1
+          draft: true
+          prerelease: true
+          make_latest: 'false'
+          body: |
+            First beta of the Graveyard Keeper Archipelago client.
+
+            Install BepInEx 5.x x64 and start the game once. Close it, then place
+            GraveyardKeepelago.dll in BepInEx/plugins. The DLL includes its Archipelago dependencies.
+
+            Use with [Graveyard Keeper APWorld v0.0.1-beta.1](https://github.com/SonOfTheRocks/GraveyardKeeper_APWorld/releases/tag/v0.0.1-beta.1).
+            Compare build-info.json in both releases: shared_data_commit and data_version must match.
