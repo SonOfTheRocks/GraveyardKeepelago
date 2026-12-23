@@ -10,6 +10,17 @@ namespace GraveyardKeepelago.Tests;
 
 public sealed class ItemGrantFactoryTests
 {
+    [Theory]
+    [InlineData("Red Research Points", "red")]
+    [InlineData("Green Research Points", "green")]
+    [InlineData("Blue Research Points", "blue")]
+    public void ResearchRewardsGiveTwentyFivePoints(string name, string color)
+    {
+        var factory = new ItemGrantFactory(ClientContractLoader.LoadDefault().Items.Values, Mock.Of<ILogger>());
+        var grant = Assert.IsType<ResearchPointsGrant>(factory.Create(name, 0));
+        Assert.Equal((color, 25), (grant.Color, grant.Amount));
+    }
+
     [Fact]
     public void EveryEmbeddedItemCreatesItsExactGrantAndPayload()
     {
