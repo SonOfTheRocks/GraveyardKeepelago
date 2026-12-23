@@ -1,5 +1,5 @@
 {
-  "minimum_ap_version": "0.6.9",
+  "minimum_ap_version": "0.6.8",
   "features": [
     "Play Graveyard Keeper in an Archipelago multiworld, with randomized rewards and automatic location and goal reporting.",
     "See reward previews in the technology tree and reward dialogs, plus item notifications and an in-game chat journal.",
