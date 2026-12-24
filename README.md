@@ -5,7 +5,7 @@ Archipelago Client for Graveyard Keeper
 The apworld can be found [here] (Not yet available)
 
 ## Setup
-* Download the newest BepInEx 5.x x64 Release from their [releases page](https://github.com/BepInEx/BepInEx/releases)
+* On Windows, download BepInEx **5.x x86 (32-bit)** from their [releases page](https://github.com/BepInEx/BepInEx/releases). The Windows version of Graveyard Keeper is 32-bit, even on 64-bit Windows.
 * Extract the BepInEx folder to be located in the root folder of Graveyard Keeper
     * For example: `C:\Program Files (x86)\Steam\steamapps\common\Graveyard Keeper\`
 * Start the game once for BepInEx to generate the necessary files
