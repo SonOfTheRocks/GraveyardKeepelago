@@ -17,7 +17,7 @@ Graveyard Keeper installation with BepInEx 5.x x64.
 
    ```json
    {
-     "minimum_ap_version": "0.6.9",
+     "minimum_ap_version": "0.6.8",
      "features": ["A new feature players can use."],
      "fixes": ["A problem that no longer occurs."]
    }
