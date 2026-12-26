@@ -94,7 +94,7 @@ public class ItemParserRoutingTests : IClassFixture<ItemParserRoutingTestsFixtur
 
     [Theory]
     [MemberData(nameof(ItemData.PerkTestCases), MemberType = typeof(ItemData))]
-    public void ProcessItem_Perk_RoutesCorrectly(string itemName, string expectedPerkId, string[] expectedRecipes, string[] expectedWorks)
+    public void ProcessItem_Perk_RoutesCorrectly(string itemName, string expectedPerkId, string[]? expectedRecipes, string[]? expectedWorks)
     {
         // Act
         _fixture.Processor.ProcessItem(_fixture.CreateReceivedItem(itemName));
@@ -103,20 +103,12 @@ public class ItemParserRoutingTests : IClassFixture<ItemParserRoutingTestsFixtur
         Assert.NotNull(_fixture.PlayerActions.LastUnlocks);
         Assert.NotEmpty(_fixture.PlayerActions.LastUnlocks);
 
-        // First unlock should always be the Perk type
-        Assert.Equal(PlayerUtilities.UnlockType.Perk, _fixture.PlayerActions.LastUnlocks[0].Item1);
-        Assert.Equal(expectedPerkId, _fixture.PlayerActions.LastUnlocks[0].Item2);
-
-        // Remaining unlocks should be Crafts or Works
-        var remaining = _fixture.PlayerActions.LastUnlocks.Skip(1).ToList();
-        if (expectedRecipes != null)
-        {
-            Assert.Equal(expectedRecipes.Length, remaining.Count(c => c.Item1 == PlayerUtilities.UnlockType.Craft));
-        }
-        if (expectedWorks != null)
-        {
-            Assert.Equal(expectedWorks.Length, remaining.Count(c => c.Item1 == PlayerUtilities.UnlockType.Work));
-        }
+        // Check the complete native IDs too: adding @ to a work ID would break
+        // Axeman/Master gatherer even though the number of unlocks stayed correct.
+        var expectedUnlocks = new[] { (PlayerUtilities.UnlockType.Perk, expectedPerkId) }
+            .Concat((expectedRecipes ?? Array.Empty<string>()).Select(id => (PlayerUtilities.UnlockType.Craft, id)))
+            .Concat((expectedWorks ?? Array.Empty<string>()).Select(id => (PlayerUtilities.UnlockType.Work, id)));
+        Assert.Equal(expectedUnlocks, _fixture.PlayerActions.LastUnlocks);
         Assert.Empty(_fixture.Logger.ErrorLogs);
     }
 

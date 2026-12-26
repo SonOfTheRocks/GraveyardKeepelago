@@ -21,11 +21,12 @@ internal static class NativeMonsterTrap
         {
             foreach (var position in positions)
             {
-                // Standalone native monsters: no custom spawner, lifetime or save filtering.
+                // Standalone native monsters, tracked only for this loaded world.
                 var monster = WorldMap.SpawnWGO(parent, trap.MonsterID,
                     new Vector3(position.X, position.Y, origin.z));
                 if (monster == null)
                     throw new InvalidOperationException("Native monster spawn returned no object.");
+                NativeTrapMonsters.Register(monster);
             }
         };
     }
