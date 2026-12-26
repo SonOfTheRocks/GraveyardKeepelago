@@ -108,6 +108,10 @@ namespace GraveyardKeepelago
                     new JournalPreferences(Config));
                 // Bind at graph startup, including graphs started before slot initialization.
                 _saveChecksHarmony = new Harmony($"{PluginInfo.PLUGIN_GUID}.SaveChecks");
+                _saveChecksHarmony.CreateClassProcessor(typeof(ProtectedMeleeHitPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(ProtectedProjectileHitPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(RemoveTrapMonstersOnDeathPatch)).Patch();
+                _saveChecksHarmony.CreateClassProcessor(typeof(ExcludeTrapMonstersFromSavePatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(PermanentBuffTimerPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(CharacterBuffTimerPatch)).Patch();
                 _saveChecksHarmony.CreateClassProcessor(typeof(JournalTypingPatch)).Patch();
@@ -180,6 +184,7 @@ namespace GraveyardKeepelago
 
         private void Update()
         {
+            NativeTrapMonsters.Update();
             KeyDispatcher.Update();
             if (IsInGame && (!_manualConnection.IsCurrentSave(MainGame.me?.save) ||
                 (_hasStartedThisSave && !MainGame.game_started && GUIElements.me?.main_menu?.is_shown == true)))
@@ -373,6 +378,7 @@ namespace GraveyardKeepelago
 
         private void OnDestroy()
         {
+            NativeTrapMonsters.RemoveAll();
             _journalWindow?.Dispose();
             _connectionWindow?.Dispose();
             ResetArchipelago();
