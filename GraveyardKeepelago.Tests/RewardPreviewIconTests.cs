@@ -13,6 +13,7 @@ public sealed class RewardPreviewIconTests
 
     [Theory]
     [InlineData("ITEM_BP_BURNING_WITCH", "craft", "keeper_room_builddesk:p:keeper_room_picture_1")]
+    [InlineData("ITEM_BP_CRATE_FACTORY", "craft", "garden_builddesk:p:packing_table_place")]
     [InlineData("ITEM_SALTY_FORK", "item", "fork_salty")]
     [InlineData("ITEM_LEARN_GATHERING_OLD_BOOKS", "perk", "p_t_old_books")]
     [InlineData("ITEM_LEARN_GATHERING_EDIBLE_MUSHROOM", "work", "t_mushroom")]
@@ -67,11 +68,21 @@ public sealed class RewardPreviewIconTests
     [Theory]
     [InlineData("ITEM_UNLOCK_ZOMBIE_BASICS")]
     [InlineData("ITEM_UNLOCK_ZOMBIE_WORKSTATIONS")]
-    [InlineData("ITEM_BP_CRATE_FACTORY")]
-    public void DormantTechnologyGroupsAndFlowScriptsRetainAPFallback(string key)
+    public void DormantTechnologyGroupsRetainAPFallback(string key)
     {
         var contract = ClientContractLoader.LoadDefault();
         Assert.Empty(Policy(contract).Candidates(Placement(contract, key)));
+    }
+
+    [Fact]
+    public void UnmappedFlowScriptsRetainAPFallback()
+    {
+        var contract = new ClientContract { Items = new() { ["x"] = new ClientContractItem
+        {
+            Name = "Other script", DLC = "BASE_GAME",
+            Grant = new ClientContractGrant { Type = "flow_script", ScriptID = "other_script" },
+        } } };
+        Assert.Empty(Policy(contract).Candidates(Placement(contract, "x")));
     }
 
     [Fact]

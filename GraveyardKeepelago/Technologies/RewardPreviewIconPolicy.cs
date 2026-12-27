@@ -29,6 +29,11 @@ internal sealed class RewardPreviewIconPolicy
         IEnumerable<(string, string)> entries = Array.Empty<(string, string)>();
         switch (grant.Type)
         {
+            case "flow_script" when grant.ScriptID == "elevator_and_supplies_place":
+                // Represent crate production with its native packing-table blueprint.
+                // Delivery still runs the original flow script.
+                entries = Entries("craft", new[] { "garden_builddesk:p:packing_table_place" });
+                break;
             case "craft_unlock":
                 entries = Entries("craft", grant.CraftIDs);
                 if (!entries.Any()) entries = (grant.CraftIDs ?? new List<string>()).Where(Recipes.IsOrgan)
