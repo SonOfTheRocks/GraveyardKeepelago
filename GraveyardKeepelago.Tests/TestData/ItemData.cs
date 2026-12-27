@@ -45,7 +45,7 @@ public static class ItemData
         new object[] { "Perk: Surgeon", "p_doctor", null, null },
         new object[] { "Perk: Fireman", "p_fireman", new[] { "@ingot_metal_huge", "@ingot_metal_1_huge", "@ingot_metal_2_huge" }, null },
         new object[] { "Perk: Master gatherer", "p_collector", null, new[] { "t_mushroom2" } },
-        new object[] { "Perk: Axeman", "p_axeman", null, new[] { "t_wood_big" } },
+        new object[] { "Perk: Axeman", "p_axeman", null, null },
         new object[] { "Perk: Eloquence", "p_eloquence", null, null },
     };
 

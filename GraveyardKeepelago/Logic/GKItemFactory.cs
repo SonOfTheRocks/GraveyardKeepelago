@@ -329,7 +329,7 @@ public class GKItemFactory
             } },
             new { name = "Progressive Saw", ids = new[]
             {
-                new[] { "mf_wood_builddesk:p:mf_timber_1_place" },
+                new[] { "mf_wood_builddesk:p:mf_beam_gantry_1_place" },
                 new[] { "mf_wood_builddesk:p:mf_saw_1_place" }
             } },
             new { name = "Progressive Stone Cutter", ids = new[]
@@ -673,7 +673,7 @@ public class GKItemFactory
             ("Iron hammer", new[]{"hammer_2"}),
             ("Wodden grave fence", new[]{"grave_bot_wd_1", "@destroy_grave_bot_wd_1"}),
             ("Ceramic funeral urn", new[]{"funeral_urn_1"}),
-            ("Porcelain funeral urn", new[]{"funeral_urn_1"}),
+            ("Porcelain funeral urn", new[]{"funeral_urn_2"}),
             ("Candle (1)", new[]{"candle_1"}),
             ("Candle (3)", new[]{"candle_3"}),
             ("Candle (4)", new[]{"candle_4"}),
@@ -881,7 +881,7 @@ public class GKItemFactory
         registry.AddPerk("Perk: " + "Fireman", new GKPerk("p_fireman", new List<string> { "@ingot_metal_huge","@ingot_metal_1_huge","@ingot_metal_2_huge" }, playerActions: _playerActions));
         registry.AddPerk("Perk: " + "Engineer", new GKPerk("p_engineer", playerActions: _playerActions));
         registry.AddPerk("Perk: " + "Sword master", new GKPerk("p_sword_master", playerActions: _playerActions));
-        registry.AddPerk("Perk: " + "Axeman", new GKPerk("p_axeman", null, "t_wood_big", playerActions: _playerActions));
+        registry.AddPerk("Perk: " + "Axeman", new GKPerk("p_axeman", playerActions: _playerActions));
         registry.AddPerk("Perk: " + "Miner", new GKPerk("p_miner", playerActions: _playerActions));
         registry.AddPerk("Perk: " + "Carpenter", new GKPerk("p_woodworker", playerActions: _playerActions));
         registry.AddPerk("Perk: " + "Mason", new GKPerk("p_mason", playerActions: _playerActions));

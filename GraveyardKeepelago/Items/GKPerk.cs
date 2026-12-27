@@ -25,7 +25,7 @@ namespace GraveyardKeepelago.Items
         public override void Apply()
         {
             // Additional recipes use invisible IDs; works retain their native IDs
-            // (e.g. t_wood_big and t_mushroom2), without an @ prefix.
+            // (e.g. t_mushroom2), without an @ prefix.
             System.Diagnostics.Debug.Assert(_recipes.All(r => r.StartsWith("@")));
             
             var unlocks = IDs
