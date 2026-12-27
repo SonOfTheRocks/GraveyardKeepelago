@@ -29,6 +29,11 @@ internal sealed class RewardPreviewIconPolicy
         IEnumerable<(string, string)> entries = Array.Empty<(string, string)>();
         switch (grant.Type)
         {
+            case "flow_script" when grant.ScriptID == "elevator_and_supplies_place":
+                // Represent crate production with its native packing-table blueprint.
+                // Delivery still runs the original flow script.
+                entries = Entries("craft", new[] { "garden_builddesk:p:packing_table_place" });
+                break;
             case "craft_unlock":
                 entries = Entries("craft", grant.CraftIDs);
                 if (!entries.Any()) entries = (grant.CraftIDs ?? new List<string>()).Where(Recipes.IsOrgan)
@@ -40,6 +45,9 @@ internal sealed class RewardPreviewIconPolicy
             case "permanent_buff": entries = Entries("sprite", new[] { grant.Icon }).Concat(Entries("buff", new[] { grant.BuffID })); break;
             case "relation": entries = Entries("relation", new[] { grant.NpcID }); break;
             case "technology_unlock": entries = Entries("technology", grant.TechnologyIDs); break;
+            case "progressive_craft_unlock" when grant.Stages?.FirstOrDefault()?.SequenceEqual(new[] { "@hammer_0" }) == true:
+                // The hidden first-stage recipe still has a native item icon.
+                entries = Entries("item", new[] { "hammer_0" }); break;
             case "progressive_craft_unlock":
             case "progressive_work_unlock":
                 // A fixed representative icon; never inspect or predict the receiver's current stage.

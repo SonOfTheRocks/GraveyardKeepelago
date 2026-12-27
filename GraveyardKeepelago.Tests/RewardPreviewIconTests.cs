@@ -13,6 +13,7 @@ public sealed class RewardPreviewIconTests
 
     [Theory]
     [InlineData("ITEM_BP_BURNING_WITCH", "craft", "keeper_room_builddesk:p:keeper_room_picture_1")]
+    [InlineData("ITEM_BP_CRATE_FACTORY", "craft", "garden_builddesk:p:packing_table_place")]
     [InlineData("ITEM_SALTY_FORK", "item", "fork_salty")]
     [InlineData("ITEM_LEARN_GATHERING_OLD_BOOKS", "perk", "p_t_old_books")]
     [InlineData("ITEM_LEARN_GATHERING_EDIBLE_MUSHROOM", "work", "t_mushroom")]
@@ -67,11 +68,21 @@ public sealed class RewardPreviewIconTests
     [Theory]
     [InlineData("ITEM_UNLOCK_ZOMBIE_BASICS")]
     [InlineData("ITEM_UNLOCK_ZOMBIE_WORKSTATIONS")]
-    [InlineData("ITEM_BP_CRATE_FACTORY")]
-    public void DormantTechnologyGroupsAndFlowScriptsRetainAPFallback(string key)
+    public void DormantTechnologyGroupsRetainAPFallback(string key)
     {
         var contract = ClientContractLoader.LoadDefault();
         Assert.Empty(Policy(contract).Candidates(Placement(contract, key)));
+    }
+
+    [Fact]
+    public void UnmappedFlowScriptsRetainAPFallback()
+    {
+        var contract = new ClientContract { Items = new() { ["x"] = new ClientContractItem
+        {
+            Name = "Other script", DLC = "BASE_GAME",
+            Grant = new ClientContractGrant { Type = "flow_script", ScriptID = "other_script" },
+        } } };
+        Assert.Empty(Policy(contract).Candidates(Placement(contract, "x")));
     }
 
     [Fact]
@@ -134,6 +145,23 @@ public sealed class RewardPreviewIconTests
         Assert.Equal(contract.Items[key].Grant.Stages[0][0], candidates[0].ID);
         Assert.DoesNotContain(candidates, entry => contract.Items[key].Grant.Stages[1].Contains(entry.ID));
         Assert.Equal(before, JsonConvert.SerializeObject(contract.Items[key].Grant));
+    }
+
+    [Fact]
+    public void ProgressiveHammerUsesTheNativeFirstStageItemWithoutChangingHiddenCrafts()
+    {
+        var contract = ClientContractLoader.LoadDefault();
+        const string key = "ITEM_LEARN_CREATE_PROGRESSIVE_HAMMER";
+        var grant = contract.Items[key].Grant;
+        var before = JsonConvert.SerializeObject(grant);
+        Assert.Equal(new[] { "@hammer_0" }, grant.Stages[0]);
+        Assert.Equal(("item", "hammer_0"), Assert.Single(Policy(contract).Candidates(Placement(contract, key))));
+        Assert.Equal(before, JsonConvert.SerializeObject(grant));
+
+        grant.Stages[1] = ["unrelated_later_stage"];
+        Assert.Equal(("item", "hammer_0"), Assert.Single(Policy(contract).Candidates(Placement(contract, key))));
+        grant.Stages[0] = ["@unrelated_hidden"];
+        Assert.Empty(Policy(contract).Candidates(Placement(contract, key)));
     }
 
     [Fact]
