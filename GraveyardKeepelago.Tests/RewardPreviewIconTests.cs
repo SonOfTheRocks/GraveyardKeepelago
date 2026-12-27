@@ -148,6 +148,23 @@ public sealed class RewardPreviewIconTests
     }
 
     [Fact]
+    public void ProgressiveHammerUsesTheNativeFirstStageItemWithoutChangingHiddenCrafts()
+    {
+        var contract = ClientContractLoader.LoadDefault();
+        const string key = "ITEM_LEARN_CREATE_PROGRESSIVE_HAMMER";
+        var grant = contract.Items[key].Grant;
+        var before = JsonConvert.SerializeObject(grant);
+        Assert.Equal(new[] { "@hammer_0" }, grant.Stages[0]);
+        Assert.Equal(("item", "hammer_0"), Assert.Single(Policy(contract).Candidates(Placement(contract, key))));
+        Assert.Equal(before, JsonConvert.SerializeObject(grant));
+
+        grant.Stages[1] = ["unrelated_later_stage"];
+        Assert.Equal(("item", "hammer_0"), Assert.Single(Policy(contract).Candidates(Placement(contract, key))));
+        grant.Stages[0] = ["@unrelated_hidden"];
+        Assert.Empty(Policy(contract).Candidates(Placement(contract, key)));
+    }
+
+    [Fact]
     public void NamesAndNativeIDsUseExactSpellingIncludingLatinAccents()
     {
         var contract = new ClientContract { Items = new() { ["x"] = new ClientContractItem
