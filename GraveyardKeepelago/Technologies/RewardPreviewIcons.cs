@@ -60,7 +60,6 @@ internal static class RewardPreviewIcons
                 return Sprite("char_" + (string.IsNullOrEmpty(npc?.npc_alias) ? id : npc.npc_alias));
             case "item":
                 // Read definitions directly; do not construct items or roll native item quality.
-                if (id == "preach_1") return Sprite("i_b_empty");
                 var item = balance.GetDataOrNull<ItemDefinition>(id);
                 if (item == null)
                 {
