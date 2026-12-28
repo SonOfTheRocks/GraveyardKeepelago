@@ -22,6 +22,7 @@ public sealed class RewardPreviewIconTests
     [InlineData("ITEM_MISS_CHAIN_HAPPINESS_10", "relation", "npc_mrs chain")]
     [InlineData("ITEM_UNLOCK_ANATOMY", "technology", "First slice")]
     [InlineData("ITEM_BP_PROGRESSIVE_PREPARATION_PLACE", "craft", "morgue_builddesk:p:mf_preparation_1_place")]
+    [InlineData("ITEM_BP_PROGRESSIVE_ANVIL", "craft", "mf_wood_builddesk:p:mf_anvil_2")]
     [InlineData("ITEM_LEARN_GATHERING_PROGRESSIVE_TREE_FELLING", "work", "t_wood_small")]
     [InlineData("ITEM_RED_RESEARCH_POINTS", "sprite", "techno_point_icon04")]
     [InlineData("ITEM_GREEN_RESEARCH_POINTS", "sprite", "techno_point_icon03")]
@@ -145,6 +146,20 @@ public sealed class RewardPreviewIconTests
         Assert.Equal(contract.Items[key].Grant.Stages[0][0], candidates[0].ID);
         Assert.DoesNotContain(candidates, entry => contract.Items[key].Grant.Stages[1].Contains(entry.ID));
         Assert.Equal(before, JsonConvert.SerializeObject(contract.Items[key].Grant));
+    }
+
+    [Fact]
+    public void ProgressiveAnvilUsesTheIronAnvilIconWithoutChangingProgression()
+    {
+        var contract = ClientContractLoader.LoadDefault();
+        const string key = "ITEM_BP_PROGRESSIVE_ANVIL";
+        var grant = contract.Items[key].Grant;
+        var before = JsonConvert.SerializeObject(grant);
+
+        Assert.Equal(("craft", "mf_wood_builddesk:p:mf_anvil_2"),
+            Assert.Single(Policy(contract).Candidates(Placement(contract, key))));
+        Assert.Equal(before, JsonConvert.SerializeObject(grant));
+        Assert.Equal(new[] { "mf_wood_builddesk:p:mf_anvil_1" }, grant.Stages[0]);
     }
 
     [Fact]

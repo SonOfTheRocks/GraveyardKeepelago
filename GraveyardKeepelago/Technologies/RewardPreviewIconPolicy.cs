@@ -48,6 +48,9 @@ internal sealed class RewardPreviewIconPolicy
             case "progressive_craft_unlock" when grant.Stages?.FirstOrDefault()?.SequenceEqual(new[] { "@hammer_0" }) == true:
                 // The hidden first-stage recipe still has a native item icon.
                 entries = Entries("item", new[] { "hammer_0" }); break;
+            case "progressive_craft_unlock" when grant.Stages?.FirstOrDefault()?.SequenceEqual(new[] { "mf_wood_builddesk:p:mf_anvil_1" }) == true:
+                // The iron anvil is more recognizable than the first-stage wooden anvil.
+                entries = Entries("craft", new[] { "mf_wood_builddesk:p:mf_anvil_2" }); break;
             case "progressive_craft_unlock":
             case "progressive_work_unlock":
                 // A fixed representative icon; never inspect or predict the receiver's current stage.
