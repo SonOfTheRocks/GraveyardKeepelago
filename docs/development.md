@@ -418,7 +418,8 @@ constructs items, grants rewards, runs scripts or changes technology definitions
 Technology fallback icons read preserved native unlocks, never randomized previews.
 
 Progressive rewards use their first stage as a fixed representative, independent
-of received counts. Hidden unlock metadata is preserved. Organ-workbench recipes
+of received counts, except Progressive Anvil uses the more recognizable native
+iron-anvil blueprint icon. Hidden unlock metadata is preserved. Organ-workbench recipes
 may use the paired normal recipe's icon, derived from shared item keys, when their
 own icon is unavailable. Native IDs retain exact spelling; no legacy-ID aliases
 are introduced. Casual Prayer uses the native empty-symbol prayer-book sprite.
