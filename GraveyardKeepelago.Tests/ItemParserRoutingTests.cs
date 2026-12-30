@@ -104,7 +104,7 @@ public class ItemParserRoutingTests : IClassFixture<ItemParserRoutingTestsFixtur
         Assert.NotEmpty(_fixture.PlayerActions.LastUnlocks);
 
         // Check the complete native IDs too: adding @ to a work ID would break
-        // Axeman/Master gatherer even though the number of unlocks stayed correct.
+        // Master gatherer even though the number of unlocks stayed correct.
         var expectedUnlocks = new[] { (PlayerUtilities.UnlockType.Perk, expectedPerkId) }
             .Concat((expectedRecipes ?? Array.Empty<string>()).Select(id => (PlayerUtilities.UnlockType.Craft, id)))
             .Concat((expectedWorks ?? Array.Empty<string>()).Select(id => (PlayerUtilities.UnlockType.Work, id)));
